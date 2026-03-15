@@ -23,7 +23,8 @@
       "Bash(cp postcss.config.js postcss.config.cjs)",
       "Bash(rm postcss.config.js)",
       "Bash(cp postcss.config.cjs postcss.config.js)",
-      "Bash(rm postcss.config.cjs)"
+      "Bash(rm postcss.config.cjs)",
+      "Bash(node -e \"const l = require\\(''./node_modules/lucide-react''\\); console.log\\(''DatabaseBackup:'', typeof l.DatabaseBackup\\)\")"
     ]
   }
 }

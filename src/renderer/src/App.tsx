@@ -142,6 +142,8 @@ function MainApp({ activeProfile, installBanner, onSwitchProfile, onSaveProfileD
   }, [])
 
   function handleUpdate() {
+    // Listen for the SW controller change, then reload once to apply the update
+    navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true })
     navigator.serviceWorker.ready.then(reg => {
       reg.waiting?.postMessage({ type: 'SKIP_WAITING' })
     })

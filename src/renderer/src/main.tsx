@@ -20,17 +20,16 @@ if ('serviceWorker' in navigator) {
         if (!newWorker) return
 
         newWorker.addEventListener('statechange', () => {
-          // 'installed' + an existing controller = update is ready to activate
+          // 'installed' + an existing controller = update is ready, show banner
           if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
             window.dispatchEvent(new Event('sw-update-available'))
           }
         })
       })
     })
-
-    // After the new SW activates (skipWaiting sent), reload to apply the update
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      window.location.reload()
-    })
+    // NOTE: We do NOT add a global 'controllerchange' reload listener here —
+    // that event also fires on the very first load (when the SW takes control
+    // for the first time), which would cause an infinite reload loop.
+    // Instead, the reload is triggered from handleUpdate() in App.tsx.
   })
 }
