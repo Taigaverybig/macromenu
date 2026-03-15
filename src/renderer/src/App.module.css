@@ -1,3 +1,81 @@
+/* ── PWA Install Banner ─────────────────────────────────────── */
+.installBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  background: linear-gradient(135deg, #1e1e1e, #2a1a1a);
+  border-bottom: 1px solid rgba(220, 38, 38, 0.3);
+  flex-shrink: 0;
+}
+
+.installBannerLeft {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.installBannerIcon {
+  width: 36px;
+  height: 36px;
+  background: #dc2626;
+  border-radius: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  flex-shrink: 0;
+}
+
+.installBannerTitle {
+  font-weight: 700;
+  font-size: 0.875rem;
+  color: #fff;
+}
+
+.installBannerSub {
+  font-size: 0.75rem;
+  color: #9ca3af;
+  margin-top: 1px;
+}
+
+.installBannerActions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.installBtn {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 1rem;
+  background: #dc2626;
+  color: #fff;
+  border: none;
+  border-radius: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.installBtn:hover { background: #b91c1c; }
+
+.installDismiss {
+  background: transparent;
+  border: none;
+  color: #6b7280;
+  cursor: pointer;
+  padding: 0.25rem;
+  display: flex;
+  align-items: center;
+  border-radius: 0.25rem;
+  transition: color 0.15s;
+}
+.installDismiss:hover { color: #fff; }
+
 /* ── Root layout ────────────────────────────────────────────── */
 .root {
   display: flex;

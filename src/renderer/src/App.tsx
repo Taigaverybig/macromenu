@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react'
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { Recipe, Category } from './types'
 import { useRecipes } from './store/recipes'
 import { useUserProfiles } from './store/userProfiles'
@@ -8,7 +8,7 @@ import RecipeForm from './components/RecipeForm'
 import TrayBar from './components/TrayBar'
 import ProfileSelect from './components/ProfileSelect'
 import Profile from './components/Profile'
-import { Plus, Search, UtensilsCrossed, Heart } from 'lucide-react'
+import { Plus, Search, UtensilsCrossed, Heart, Download, X } from 'lucide-react'
 import styles from './App.module.css'
 
 const CATEGORIES: Category[] = ['All', 'Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert', 'Drink']
@@ -74,9 +74,39 @@ interface MainAppProps {
   favorites: string[]
 }
 
+// True when running inside the Electron desktop app (not a browser)
+const IS_ELECTRON = /Electron/.test(navigator.userAgent)
+
 function MainApp({ activeProfile, onSwitchProfile, onSaveProfileData, onToggleFavorite, favorites }: MainAppProps) {
   const { recipes, addRecipe, updateRecipe, deleteRecipe } = useRecipes()
   const [search, setSearch] = useState('')
+
+  // ── PWA install prompt ──────────────────────────────────────────────────────
+  // Chrome fires 'beforeinstallprompt' when the app is installable.
+  // We capture it, hide the default banner, and show our own install button.
+  const installPrompt = useRef<any>(null)
+  const [showInstallBanner, setShowInstallBanner] = useState(false)
+
+  useEffect(() => {
+    if (IS_ELECTRON) return // desktop app — no need to show install banner
+    const handler = (e: Event) => {
+      e.preventDefault()           // stop Chrome's default mini-banner
+      installPrompt.current = e    // save for later when user clicks our button
+      setShowInstallBanner(true)
+    }
+    window.addEventListener('beforeinstallprompt', handler)
+    return () => window.removeEventListener('beforeinstallprompt', handler)
+  }, [])
+
+  async function handleInstall() {
+    if (!installPrompt.current) return
+    installPrompt.current.prompt()
+    const { outcome } = await installPrompt.current.userChoice
+    if (outcome === 'accepted') {
+      setShowInstallBanner(false)
+      installPrompt.current = null
+    }
+  }
   const [activeCategory, setActiveCategory] = useState<Category>('All')
   const [macroFilters, setMacroFilters] = useState<Set<MacroFilter>>(new Set())
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false)
@@ -139,6 +169,29 @@ function MainApp({ activeProfile, onSwitchProfile, onSaveProfileData, onToggleFa
   return (
     <div className={styles.root}>
       <div className={styles.dragRegion} style={{ WebkitAppRegion: 'drag' } as React.CSSProperties} />
+
+      {/* Install banner — only shown in browser when Chrome detects the app is installable */}
+      {showInstallBanner && (
+        <div className={styles.installBanner}>
+          <div className={styles.installBannerLeft}>
+            <div className={styles.installBannerIcon}>
+              <UtensilsCrossed size={18} />
+            </div>
+            <div>
+              <div className={styles.installBannerTitle}>Install MacroMenu</div>
+              <div className={styles.installBannerSub}>Add to your home screen for the best experience</div>
+            </div>
+          </div>
+          <div className={styles.installBannerActions}>
+            <button className={styles.installBtn} onClick={handleInstall}>
+              <Download size={15} /> Install
+            </button>
+            <button className={styles.installDismiss} onClick={() => setShowInstallBanner(false)}>
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+      )}
 
       <header className={styles.header}>
         <div className={styles.headerTop}>
