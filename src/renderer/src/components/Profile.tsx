@@ -7,6 +7,10 @@ interface Props {
   initial: ProfileData | null
   onSave: (data: ProfileData) => void
   onClose: () => void
+  /** Current group code (shown when already in a group) */
+  currentGroupCode?: string
+  /** Called with a 6-char code; returns an error string or null on success */
+  onJoinGroup?: (code: string) => Promise<string | null>
 }
 
 const ACTIVITY_OPTIONS: { value: ActivityLevel; label: string; sub: string }[] = [
@@ -77,9 +81,28 @@ function bfLabel(bf: number) {
   return 'High'
 }
 
-export default function Profile({ initial, onSave, onClose }: Props) {
+export default function Profile({ initial, onSave, onClose, currentGroupCode, onJoinGroup }: Props) {
   const [form, setForm] = useState<ProfileData>(initial ?? DEFAULT_FORM)
   const t = calc(form)
+
+  // Group join state
+  const [groupCode, setGroupCode]     = useState('')
+  const [groupLoading, setGroupLoading] = useState(false)
+  const [groupError, setGroupError]   = useState('')
+  const [groupSuccess, setGroupSuccess] = useState(false)
+
+  async function handleJoinGroup() {
+    if (!onJoinGroup || groupCode.trim().length < 6) {
+      setGroupError('Enter the full 6-character code.')
+      return
+    }
+    setGroupLoading(true)
+    setGroupError('')
+    const err = await onJoinGroup(groupCode.trim())
+    setGroupLoading(false)
+    if (err) { setGroupError(err); return }
+    setGroupSuccess(true)
+  }
 
   function set<K extends keyof ProfileData>(key: K, value: ProfileData[K]) {
     setForm(prev => ({ ...prev, [key]: value }))
@@ -199,6 +222,40 @@ export default function Profile({ initial, onSave, onClose }: Props) {
                   <input className={styles.input} type="number" min={1} max={36} value={form.timeframe} onChange={onChange('timeframe')} onBlur={onBlur('timeframe', 1, 36)} />
                 </div>
               </div>
+            </div>
+
+            {/* Group */}
+            <div>
+              <p className={styles.sectionTitle}>Group Sharing</p>
+              {currentGroupCode ? (
+                <div className={styles.groupInfo}>
+                  <span className={styles.groupInfoLabel}>Current group code</span>
+                  <span className={styles.groupInfoCode}>{currentGroupCode}</span>
+                </div>
+              ) : null}
+              {groupSuccess ? (
+                <p className={styles.groupSuccessMsg}>✓ Joined! Reloading…</p>
+              ) : (
+                <div className={styles.groupJoinRow}>
+                  <input
+                    className={`${styles.input} ${styles.groupCodeInput}`}
+                    placeholder={currentGroupCode ? 'New code to switch group' : 'Enter group code'}
+                    value={groupCode}
+                    onChange={e => { setGroupCode(e.target.value.toUpperCase()); setGroupError('') }}
+                    onKeyDown={e => e.key === 'Enter' && handleJoinGroup()}
+                    maxLength={6}
+                  />
+                  <button
+                    type="button"
+                    className={styles.groupJoinBtn}
+                    onClick={handleJoinGroup}
+                    disabled={groupLoading || !onJoinGroup}
+                  >
+                    {groupLoading ? '…' : 'Join'}
+                  </button>
+                </div>
+              )}
+              {groupError && <p className={styles.groupError}>{groupError}</p>}
             </div>
 
           </div>

@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { Recipe, Category, ProfileData } from './types'
 import { useRecipes } from './store/recipes'
 import { useUserProfiles } from './store/userProfiles'
-import { useGroupRecipes, useGroupProfiles } from './store/groupStore'
+import { useGroupRecipes, useGroupProfiles, joinGroup } from './store/groupStore'
 import MenuCard from './components/MenuCard'
 import RecipeDetail from './components/RecipeDetail'
 import RecipeForm from './components/RecipeForm'
@@ -41,11 +41,11 @@ function dominantMacro(r: Recipe): MacroFilter {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function App() {
-  // null  → show GroupSelect (first visit or after leaving a group)
-  // "solo"  → single-device localStorage mode
+  // "solo"  → single-device localStorage mode (default on first visit)
   // <uuid>  → group mode via Supabase
-  const [groupId, setGroupId] = useState<string | null>(() =>
-    localStorage.getItem('macromenu_group_id')
+  // GroupSelect is no longer shown on startup — users join via the Profile modal
+  const [groupId, setGroupId] = useState<string>(() =>
+    localStorage.getItem('macromenu_group_id') ?? 'solo'
   )
 
   // ── PWA install prompt ───────────────────────────────────────────────────
@@ -101,26 +101,27 @@ export default function App() {
   }
 
   function handleLeaveGroup() {
-    localStorage.removeItem('macromenu_group_id')
+    localStorage.setItem('macromenu_group_id', 'solo')
     localStorage.removeItem('macromenu_group_code')
-    setGroupId(null)
+    setGroupId('solo')
+  }
+
+  async function handleJoinGroup(code: string): Promise<string | null> {
+    const group = await joinGroup(code)
+    if (!group) return 'Group not found. Check the code and try again.'
+    handleGroupSelect(group.id, group.code)
+    // Small delay so the user sees the success message before reload
+    setTimeout(() => window.location.reload(), 800)
+    return null
   }
 
   // ── Routing ──────────────────────────────────────────────────────────────
-  if (groupId === null) {
-    return (
-      <>
-        {installBanner}
-        <GroupSelect onSelect={handleGroupSelect} />
-      </>
-    )
-  }
-
   if (groupId === 'solo') {
     return (
       <SoloApp
         installBanner={installBanner}
         onSwitchGroup={handleLeaveGroup}
+        onJoinGroup={handleJoinGroup}
       />
     )
   }
@@ -130,6 +131,7 @@ export default function App() {
       groupId={groupId}
       installBanner={installBanner}
       onSwitchGroup={handleLeaveGroup}
+      onJoinGroup={handleJoinGroup}
     />
   )
 }
@@ -141,9 +143,10 @@ export default function App() {
 interface SoloAppProps {
   installBanner: React.ReactNode
   onSwitchGroup: () => void
+  onJoinGroup: (code: string) => Promise<string | null>
 }
 
-function SoloApp({ installBanner, onSwitchGroup }: SoloAppProps) {
+function SoloApp({ installBanner, onSwitchGroup, onJoinGroup }: SoloAppProps) {
   const profileStore = useUserProfiles()
   const recipeStore  = useRecipes()
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null)
@@ -177,6 +180,7 @@ function SoloApp({ installBanner, onSwitchGroup }: SoloAppProps) {
       installBanner={installBanner}
       onSwitchProfile={() => setActiveProfileId(null)}
       onSwitchGroup={onSwitchGroup}
+      onJoinGroup={onJoinGroup}
       onSaveProfileData={(data) =>
         activeProfileId && profileStore.saveProfileData(activeProfileId, data)
       }
@@ -196,9 +200,10 @@ interface GroupAppProps {
   groupId: string
   installBanner: React.ReactNode
   onSwitchGroup: () => void
+  onJoinGroup: (code: string) => Promise<string | null>
 }
 
-function GroupApp({ groupId, installBanner, onSwitchGroup }: GroupAppProps) {
+function GroupApp({ groupId, installBanner, onSwitchGroup, onJoinGroup }: GroupAppProps) {
   const profileStore = useGroupProfiles(groupId)
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null)
   const activeProfile = profileStore.profiles.find(p => p.id === activeProfileId) ?? null
@@ -243,6 +248,7 @@ function GroupApp({ groupId, installBanner, onSwitchGroup }: GroupAppProps) {
       installBanner={installBanner}
       onSwitchProfile={() => setActiveProfileId(null)}
       onSwitchGroup={onSwitchGroup}
+      onJoinGroup={onJoinGroup}
       onSaveProfileData={(data) =>
         activeProfileId && profileStore.saveProfileData(activeProfileId, data)
       }
@@ -269,6 +275,7 @@ interface MainAppProps {
   installBanner: React.ReactNode
   onSwitchProfile: () => void
   onSwitchGroup: () => void
+  onJoinGroup: (code: string) => Promise<string | null>
   onSaveProfileData: (data: ProfileData) => void
   onToggleFavorite: (recipeId: string) => void
   favorites: string[]
@@ -278,7 +285,7 @@ interface MainAppProps {
 function MainApp({
   recipes, addRecipe, updateRecipe, deleteRecipe,
   activeProfile, installBanner,
-  onSwitchProfile, onSwitchGroup, onSaveProfileData, onToggleFavorite,
+  onSwitchProfile, onSwitchGroup, onJoinGroup, onSaveProfileData, onToggleFavorite,
   favorites, groupCode,
 }: MainAppProps) {
   const [search,            setSearch]            = useState('')
@@ -609,6 +616,8 @@ function MainApp({
           initial={activeProfile.profileData}
           onSave={onSaveProfileData}
           onClose={() => setShowProfile(false)}
+          currentGroupCode={groupCode}
+          onJoinGroup={onJoinGroup}
         />
       )}
 

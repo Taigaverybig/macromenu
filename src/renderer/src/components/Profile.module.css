@@ -304,6 +304,67 @@
 .statLabel { font-size: 0.75rem; color: #6b7280; }
 .statValue { font-size: 0.8rem; color: #d1d5db; font-weight: 600; }
 
+/* ── Group section ──────────────────────────────────────────── */
+.groupInfo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(255,255,255,0.04);
+  border-radius: 0.75rem;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+}
+.groupInfoLabel { font-size: 0.75rem; color: #6b7280; }
+.groupInfoCode {
+  font-family: 'Courier New', monospace;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: #fff;
+}
+
+.groupJoinRow {
+  display: flex;
+  gap: 8px;
+}
+
+.groupCodeInput {
+  text-align: center;
+  font-family: 'Courier New', monospace;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.25em;
+  flex: 1;
+}
+
+.groupJoinBtn {
+  padding: 10px 18px;
+  background: #dc2626;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.875rem;
+  border: none;
+  border-radius: 0.75rem;
+  cursor: pointer;
+  transition: background 0.15s;
+  white-space: nowrap;
+}
+.groupJoinBtn:hover:not(:disabled) { background: #ef4444; }
+.groupJoinBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.groupError {
+  font-size: 0.75rem;
+  color: #f87171;
+  margin: 4px 0 0;
+}
+
+.groupSuccessMsg {
+  font-size: 0.875rem;
+  color: #4ade80;
+  text-align: center;
+  padding: 10px;
+}
+
 /* ── Save button ────────────────────────────────────────────── */
 .saveBtn {
   padding: 12px;
