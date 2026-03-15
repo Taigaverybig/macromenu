@@ -102,10 +102,10 @@ function MainApp({ activeProfile, onSwitchProfile, onSaveProfileData, onToggleFa
     if (!installPrompt.current) return
     installPrompt.current.prompt()
     const { outcome } = await installPrompt.current.userChoice
-    if (outcome === 'accepted') {
-      setShowInstallBanner(false)
-      installPrompt.current = null
-    }
+    installPrompt.current = null
+    setShowInstallBanner(false)
+    // Reload so the browser tab doesn't go blank after Chrome opens the installed app
+    if (outcome === 'accepted') window.location.reload()
   }
   const [activeCategory, setActiveCategory] = useState<Category>('All')
   const [macroFilters, setMacroFilters] = useState<Set<MacroFilter>>(new Set())
@@ -168,7 +168,8 @@ function MainApp({ activeProfile, onSwitchProfile, onSaveProfileData, onToggleFa
 
   return (
     <div className={styles.root}>
-      <div className={styles.dragRegion} style={{ WebkitAppRegion: 'drag' } as React.CSSProperties} />
+      {/* Drag region only needed in Electron for the custom title bar */}
+      {IS_ELECTRON && <div className={styles.dragRegion} style={{ WebkitAppRegion: 'drag' } as React.CSSProperties} />}
 
       {/* Install banner — only shown in browser when Chrome detects the app is installable */}
       {showInstallBanner && (
