@@ -1,14 +1,17 @@
-// MacroMenu Service Worker — Network-first strategy
+// MacroMenu Service Worker — Network-first + manual update control
 //
-// Always fetches fresh content from the server (so Vercel updates are instant).
-// Falls back to the cache only when the device is offline.
-// Only handles same-origin requests to avoid CORS issues with Google Fonts etc.
+// New versions do NOT activate automatically.
+// The app shows an "Update available" banner and the user triggers the update.
+// This prevents the app from refreshing mid-use and losing unsaved state.
 
 const CACHE = 'macromenu-v2'
 
-self.addEventListener('install', () => self.skipWaiting())
+self.addEventListener('install', () => {
+  // Do NOT call skipWaiting() here — wait for the user to trigger the update
+})
+
 self.addEventListener('activate', event => {
-  // Delete old cache versions left over from previous deploys
+  // Remove caches from old versions
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
@@ -16,27 +19,32 @@ self.addEventListener('activate', event => {
   )
 })
 
+// The app posts { type: 'SKIP_WAITING' } when the user clicks "Update"
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') {
+    self.skipWaiting()
+  }
+})
+
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url)
 
-  // Only intercept same-origin requests — let fonts/external APIs go through normally
+  // Only intercept same-origin requests — let fonts/external APIs pass through
   if (url.origin !== self.location.origin) return
 
   event.respondWith(
-    // Network first: always try the server so the latest deploy is used
+    // Network first: always load fresh from Vercel
     fetch(event.request)
       .then(response => {
         if (response.ok) {
-          // Save a fresh copy in cache for offline use
           const copy = response.clone()
           caches.open(CACHE).then(cache => cache.put(event.request, copy))
         }
         return response
       })
       .catch(() =>
-        // Offline fallback: serve from cache, or root index.html as last resort
-        caches.match(event.request)
-          .then(cached => cached || caches.match('/'))
+        // Offline fallback: serve from cache
+        caches.match(event.request).then(cached => cached || caches.match('/'))
       )
   )
 })

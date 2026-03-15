@@ -8,7 +8,7 @@ import RecipeForm from './components/RecipeForm'
 import TrayBar from './components/TrayBar'
 import ProfileSelect from './components/ProfileSelect'
 import Profile from './components/Profile'
-import { Plus, Search, UtensilsCrossed, Heart, Download, X } from 'lucide-react'
+import { Plus, Search, UtensilsCrossed, Heart, Download, X, RefreshCw, DatabaseBackup } from 'lucide-react'
 import styles from './App.module.css'
 
 const CATEGORIES: Category[] = ['All', 'Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert', 'Drink']
@@ -80,6 +80,22 @@ const IS_ELECTRON = /Electron/.test(navigator.userAgent)
 function MainApp({ activeProfile, onSwitchProfile, onSaveProfileData, onToggleFavorite, favorites }: MainAppProps) {
   const { recipes, addRecipe, updateRecipe, deleteRecipe } = useRecipes()
   const [search, setSearch] = useState('')
+
+  // ── SW update banner ────────────────────────────────────────────────────────
+  const [updateAvailable, setUpdateAvailable] = useState(false)
+
+  useEffect(() => {
+    const handler = () => setUpdateAvailable(true)
+    window.addEventListener('sw-update-available', handler)
+    return () => window.removeEventListener('sw-update-available', handler)
+  }, [])
+
+  function handleUpdate() {
+    // Tell the waiting service worker to activate now — main.tsx reloads on controllerchange
+    navigator.serviceWorker.ready.then(reg => {
+      reg.waiting?.postMessage({ type: 'SKIP_WAITING' })
+    })
+  }
 
   // ── PWA install prompt ──────────────────────────────────────────────────────
   // Chrome fires 'beforeinstallprompt' when the app is installable.
@@ -166,10 +182,68 @@ function MainApp({ activeProfile, onSwitchProfile, onSaveProfileData, onToggleFa
     }
   }
 
+  // ── Backup / Restore (deep saves) ────────────────────────────────────────────
+  // Exports all recipes + profiles as a JSON file the user can save anywhere.
+  // Importing it later restores everything even after uninstalling the app.
+
+  function handleExport() {
+    const backup = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      recipes:  JSON.parse(localStorage.getItem('macromenu_recipes')  || '[]'),
+      profiles: JSON.parse(localStorage.getItem('macromenu_profiles') || '[]'),
+    }
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
+    const url  = URL.createObjectURL(blob)
+    const a    = document.createElement('a')
+    a.href     = url
+    a.download = `macromenu-backup-${new Date().toISOString().slice(0, 10)}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  function handleImport() {
+    const input  = document.createElement('input')
+    input.type   = 'file'
+    input.accept = '.json'
+    input.onchange = () => {
+      const file = input.files?.[0]
+      if (!file) return
+      const reader = new FileReader()
+      reader.onload = e => {
+        try {
+          const backup = JSON.parse(e.target?.result as string)
+          if (!backup.recipes || !backup.profiles) {
+            alert('Invalid backup file.')
+            return
+          }
+          if (!confirm(`Restore ${backup.recipes.length} recipes and ${backup.profiles.length} profiles? This will overwrite current data.`)) return
+          localStorage.setItem('macromenu_recipes',  JSON.stringify(backup.recipes))
+          localStorage.setItem('macromenu_profiles', JSON.stringify(backup.profiles))
+          window.location.reload()
+        } catch {
+          alert('Could not read the backup file.')
+        }
+      }
+      reader.readAsText(file)
+    }
+    input.click()
+  }
+
   return (
     <div className={styles.root}>
       {/* Drag region only needed in Electron for the custom title bar */}
       {IS_ELECTRON && <div className={styles.dragRegion} style={{ WebkitAppRegion: 'drag' } as React.CSSProperties} />}
+
+      {/* Update banner — shown when a new Vercel deployment is detected */}
+      {updateAvailable && (
+        <div className={styles.updateBanner}>
+          <span>⚡ A new version is available</span>
+          <button className={styles.updateBtn} onClick={handleUpdate}>
+            <RefreshCw size={14} /> Update now
+          </button>
+        </div>
+      )}
 
       {/* Install banner — only shown in browser when Chrome detects the app is installable */}
       {showInstallBanner && (
@@ -217,6 +291,16 @@ function MainApp({ activeProfile, onSwitchProfile, onSaveProfileData, onToggleFa
                 : <span className={styles.profileAvatarInitial}>{activeProfile?.name?.[0]?.toUpperCase() ?? '?'}</span>
               }
             </button>
+            {!IS_ELECTRON && (
+              <>
+                <button onClick={handleExport} className={styles.backupBtn} title="Backup your data">
+                  <Download size={15} />
+                </button>
+                <button onClick={handleImport} className={styles.backupBtn} title="Restore from backup">
+                  <DatabaseBackup size={15} />
+                </button>
+              </>
+            )}
             <button onClick={onSwitchProfile} className={styles.switchProfileBtn} title="Switch profile">
               Switch
             </button>
