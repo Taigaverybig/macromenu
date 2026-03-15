@@ -197,7 +197,7 @@ function MainApp({ activeProfile, onSwitchProfile, onSaveProfileData, onToggleFa
     const url  = URL.createObjectURL(blob)
     const a    = document.createElement('a')
     a.href     = url
-    a.download = `macromenu-backup-${new Date().toISOString().slice(0, 10)}.json`
+    a.download = 'macromenu-backup.json'
     a.click()
     URL.revokeObjectURL(url)
   }
