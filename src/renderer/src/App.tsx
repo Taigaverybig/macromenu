@@ -29,27 +29,76 @@ export default function App() {
   const { profiles, loading, addProfile, updateProfile, deleteProfile, toggleFavorite, saveProfileData } = useUserProfiles()
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null)
 
+  // ── PWA install prompt (must live here so it catches the event on first load) ──
+  // Chrome fires 'beforeinstallprompt' immediately when the page loads —
+  // before any profile is selected — so it must be registered at the root level.
+  const installPrompt = useRef<any>(null)
+  const [showInstallBanner, setShowInstallBanner] = useState(false)
+
+  useEffect(() => {
+    if (IS_ELECTRON) return
+    const handler = (e: Event) => {
+      e.preventDefault()
+      installPrompt.current = e
+      setShowInstallBanner(true)
+    }
+    window.addEventListener('beforeinstallprompt', handler)
+    return () => window.removeEventListener('beforeinstallprompt', handler)
+  }, [])
+
+  async function handleInstall() {
+    if (!installPrompt.current) return
+    installPrompt.current.prompt()
+    const { outcome } = await installPrompt.current.userChoice
+    installPrompt.current = null
+    setShowInstallBanner(false)
+    if (outcome === 'accepted') window.location.reload()
+  }
+
   const activeProfile = profiles.find(p => p.id === activeProfileId) ?? null
   const showSelect = !loading && activeProfileId === null
 
+  const installBanner = showInstallBanner && (
+    <div className={styles.installBanner}>
+      <div className={styles.installBannerLeft}>
+        <div className={styles.installBannerIcon}><UtensilsCrossed size={18} /></div>
+        <div>
+          <div className={styles.installBannerTitle}>Install MacroMenu</div>
+          <div className={styles.installBannerSub}>Add to your home screen for the best experience</div>
+        </div>
+      </div>
+      <div className={styles.installBannerActions}>
+        <button className={styles.installBtn} onClick={handleInstall}>
+          <Download size={15} /> Install
+        </button>
+        <button className={styles.installDismiss} onClick={() => setShowInstallBanner(false)}>
+          <X size={16} />
+        </button>
+      </div>
+    </div>
+  )
+
   if (showSelect) {
     return (
-      <ProfileSelect
-        profiles={profiles}
-        onSelect={setActiveProfileId}
-        onAdd={(name, avatar) => {
-          const p = addProfile(name, avatar)
-          setActiveProfileId(p.id)
-        }}
-        onDelete={deleteProfile}
-        onEditName={(id, val) => {
-          if (val.startsWith('data:')) {
-            updateProfile(id, { avatar: val })
-          } else {
-            updateProfile(id, { name: val })
-          }
-        }}
-      />
+      <>
+        {installBanner}
+        <ProfileSelect
+          profiles={profiles}
+          onSelect={setActiveProfileId}
+          onAdd={(name, avatar) => {
+            const p = addProfile(name, avatar)
+            setActiveProfileId(p.id)
+          }}
+          onDelete={deleteProfile}
+          onEditName={(id, val) => {
+            if (val.startsWith('data:')) {
+              updateProfile(id, { avatar: val })
+            } else {
+              updateProfile(id, { name: val })
+            }
+          }}
+        />
+      </>
     )
   }
 
@@ -57,6 +106,7 @@ export default function App() {
     <MainApp
       activeProfileId={activeProfileId}
       activeProfile={activeProfile}
+      installBanner={installBanner}
       onSwitchProfile={() => setActiveProfileId(null)}
       onSaveProfileData={(data) => activeProfileId && saveProfileData(activeProfileId, data)}
       onToggleFavorite={(recipeId) => activeProfileId && toggleFavorite(activeProfileId, recipeId)}
@@ -68,6 +118,7 @@ export default function App() {
 interface MainAppProps {
   activeProfileId: string | null
   activeProfile: ReturnType<typeof import('./store/userProfiles').useUserProfiles>['profiles'][0] | null
+  installBanner: React.ReactNode
   onSwitchProfile: () => void
   onSaveProfileData: (data: import('./types').ProfileData) => void
   onToggleFavorite: (recipeId: string) => void
@@ -77,7 +128,7 @@ interface MainAppProps {
 // True when running inside the Electron desktop app (not a browser)
 const IS_ELECTRON = /Electron/.test(navigator.userAgent)
 
-function MainApp({ activeProfile, onSwitchProfile, onSaveProfileData, onToggleFavorite, favorites }: MainAppProps) {
+function MainApp({ activeProfile, installBanner, onSwitchProfile, onSaveProfileData, onToggleFavorite, favorites }: MainAppProps) {
   const { recipes, addRecipe, updateRecipe, deleteRecipe } = useRecipes()
   const [search, setSearch] = useState('')
 
@@ -91,37 +142,9 @@ function MainApp({ activeProfile, onSwitchProfile, onSaveProfileData, onToggleFa
   }, [])
 
   function handleUpdate() {
-    // Tell the waiting service worker to activate now — main.tsx reloads on controllerchange
     navigator.serviceWorker.ready.then(reg => {
       reg.waiting?.postMessage({ type: 'SKIP_WAITING' })
     })
-  }
-
-  // ── PWA install prompt ──────────────────────────────────────────────────────
-  // Chrome fires 'beforeinstallprompt' when the app is installable.
-  // We capture it, hide the default banner, and show our own install button.
-  const installPrompt = useRef<any>(null)
-  const [showInstallBanner, setShowInstallBanner] = useState(false)
-
-  useEffect(() => {
-    if (IS_ELECTRON) return // desktop app — no need to show install banner
-    const handler = (e: Event) => {
-      e.preventDefault()           // stop Chrome's default mini-banner
-      installPrompt.current = e    // save for later when user clicks our button
-      setShowInstallBanner(true)
-    }
-    window.addEventListener('beforeinstallprompt', handler)
-    return () => window.removeEventListener('beforeinstallprompt', handler)
-  }, [])
-
-  async function handleInstall() {
-    if (!installPrompt.current) return
-    installPrompt.current.prompt()
-    const { outcome } = await installPrompt.current.userChoice
-    installPrompt.current = null
-    setShowInstallBanner(false)
-    // Reload so the browser tab doesn't go blank after Chrome opens the installed app
-    if (outcome === 'accepted') window.location.reload()
   }
   const [activeCategory, setActiveCategory] = useState<Category>('All')
   const [macroFilters, setMacroFilters] = useState<Set<MacroFilter>>(new Set())
@@ -245,28 +268,8 @@ function MainApp({ activeProfile, onSwitchProfile, onSaveProfileData, onToggleFa
         </div>
       )}
 
-      {/* Install banner — only shown in browser when Chrome detects the app is installable */}
-      {showInstallBanner && (
-        <div className={styles.installBanner}>
-          <div className={styles.installBannerLeft}>
-            <div className={styles.installBannerIcon}>
-              <UtensilsCrossed size={18} />
-            </div>
-            <div>
-              <div className={styles.installBannerTitle}>Install MacroMenu</div>
-              <div className={styles.installBannerSub}>Add to your home screen for the best experience</div>
-            </div>
-          </div>
-          <div className={styles.installBannerActions}>
-            <button className={styles.installBtn} onClick={handleInstall}>
-              <Download size={15} /> Install
-            </button>
-            <button className={styles.installDismiss} onClick={() => setShowInstallBanner(false)}>
-              <X size={16} />
-            </button>
-          </div>
-        </div>
-      )}
+      {/* Install banner — rendered from root App so it shows on all screens */}
+      {installBanner}
 
       <header className={styles.header}>
         <div className={styles.headerTop}>
