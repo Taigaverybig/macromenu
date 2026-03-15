@@ -1,0 +1,121 @@
+import React, { useState } from 'react'
+import { Recipe } from '../types'
+import { X, Flame, Pencil, ChevronDown } from 'lucide-react'
+import MacroBadge from './MacroBadge'
+import styles from './RecipeDetail.module.css'
+
+interface Props {
+  recipe: Recipe
+  onClose: () => void
+  onEdit: (recipe: Recipe) => void
+}
+
+export default function RecipeDetail({ recipe, onClose, onEdit }: Props) {
+  const [stepsOpen, setStepsOpen] = useState(false)
+  const totalWeight = recipe.ingredients.reduce((sum, i) => sum + i.amount, 0)
+
+  const p = recipe.totalProtein * 4
+  const c = recipe.totalCarbs * 4
+  const f = recipe.totalFat * 9
+  const macroTotal = p + c + f || 1
+
+  return (
+    <div className={styles.overlay} onClick={onClose}>
+      <div className={styles.modal} onClick={e => e.stopPropagation()}>
+
+        <div className={styles.hero}>
+          {recipe.image ? (
+            <img src={recipe.image} alt={recipe.name} className={styles.heroImg} />
+          ) : (
+            <div className={styles.heroPlaceholder}>
+              <span className="text-9xl">🍽️</span>
+            </div>
+          )}
+          <div className={styles.heroGradient} />
+          <button onClick={onClose} className={styles.closeBtn}><X size={18} /></button>
+          <button onClick={() => { onClose(); onEdit(recipe) }} className={styles.editBtn}><Pencil size={18} /></button>
+        </div>
+
+        <div className={styles.content}>
+
+          <div>
+            <div className={styles.titleRow}>
+              <h2 className={styles.recipeName}>{recipe.name}</h2>
+              <span className={styles.categoryTag}>{recipe.category}</span>
+            </div>
+            {recipe.description && (
+              <div className={styles.stepsWrap}>
+                <button
+                  className={stepsOpen ? styles.stepsToggleOpen : styles.stepsToggle}
+                  onClick={() => setStepsOpen(o => !o)}
+                >
+                  <ChevronDown size={15} className={stepsOpen ? styles.chevronOpen : styles.chevron} />
+                  Instructions
+                </button>
+                {stepsOpen && (
+                  <div className={styles.stepsContent}>
+                    {recipe.description.split('\n').filter(l => l.trim()).map((line, i) => (
+                      <p key={i} className={styles.stepLine}>{line}</p>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {recipe.servings > 1 && (
+              <p className={styles.servingNote}>
+                Macros shown per serving ({recipe.servings} total servings)
+              </p>
+            )}
+          </div>
+
+          <div className={styles.macroBox}>
+            <div className={styles.calorieRow}>
+              <Flame size={18} className="text-orange-400" />
+              <span className={styles.calorieValue}>{Math.round(recipe.totalCalories)}</span>
+              <span className={styles.calorieLabel}>kcal per serving</span>
+            </div>
+            <div className={styles.macroGrid}>
+              <MacroBadge label="Protein" value={recipe.totalProtein} unit="g" color="text-blue-400"   bg="bg-blue-950/60" />
+              <MacroBadge label="Carbs"   value={recipe.totalCarbs}   unit="g" color="text-yellow-400" bg="bg-yellow-950/60" />
+              <MacroBadge label="Fat"     value={recipe.totalFat}     unit="g" color="text-orange-400" bg="bg-orange-950/60" />
+            </div>
+            <div className={styles.macroBar}>
+              <div style={{ width: `${(p / macroTotal) * 100}%` }} className="bg-blue-500"   title={`Protein ${Math.round((p / macroTotal) * 100)}%`} />
+              <div style={{ width: `${(c / macroTotal) * 100}%` }} className="bg-yellow-400" title={`Carbs ${Math.round((c / macroTotal) * 100)}%`} />
+              <div style={{ width: `${(f / macroTotal) * 100}%` }} className="bg-orange-500" title={`Fat ${Math.round((f / macroTotal) * 100)}%`} />
+            </div>
+            <div className={styles.macroBarLabels}>
+              <span>Protein</span><span>Carbs</span><span>Fat</span>
+            </div>
+          </div>
+
+          {recipe.ingredients.length > 0 && (
+            <div>
+              <h3 className={styles.ingredientTitle}>Ingredients</h3>
+              <div className={styles.ingredientList}>
+                {recipe.ingredients.map(ing => (
+                  <div key={ing.id} className={styles.ingredientRow}>
+                    <div>
+                      <span className={styles.ingredientName}>{ing.name}</span>
+                      <span className={styles.ingredientAmount}>{ing.amount}{ing.unit}</span>
+                    </div>
+                    <div className={styles.ingredientMacros}>
+                      <span className="text-orange-300">{ing.calories} kcal</span>
+                      <span className="text-blue-300">{ing.protein}g P</span>
+                      <span className="text-yellow-300">{ing.carbs}g C</span>
+                      <span className="text-orange-300">{ing.fat}g F</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {totalWeight > 0 && (
+                <p className={styles.totalWeight}>Total ingredient weight: {totalWeight}g</p>
+              )}
+            </div>
+          )}
+
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,68 @@
+{
+  "name": "macromenu",
+  "version": "1.0.0",
+  "description": "Fast food menu style recipe & macro tracker",
+  "main": "dist/main/main/index.js",
+  "scripts": {
+    "compile-main": "tsc -p tsconfig.main.json",
+    "dev": "npm run compile-main && concurrently \"vite --config vite.renderer.config.ts\" \"cross-env NODE_ENV=development wait-on http://localhost:5173 && electron .\"",
+    "build": "tsc -p tsconfig.main.json && vite build --config vite.renderer.config.ts",
+    "start": "npm run build && electron .",
+    "pack": "npm run build && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win portable --publish never",
+    "build:web": "vite build --config vite.renderer.config.ts --base=/"
+  },
+  "build": {
+    "appId": "com.macromenu.app",
+    "productName": "MacroMenu",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/main/**",
+      "dist/renderer/**",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    }
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^25.5.0",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "autoprefixer": "^10.4.19",
+    "concurrently": "^8.2.2",
+    "cross-env": "^10.1.0",
+    "electron": "^31.0.0",
+    "electron-builder": "^26.8.1",
+    "postcss": "^8.4.38",
+    "tailwindcss": "^3.4.4",
+    "typescript": "^5.4.5",
+    "vite": "^5.3.1",
+    "wait-on": "^7.2.0"
+  },
+  "dependencies": {
+    "@types/uuid": "^9.0.8",
+    "cors": "^2.8.6",
+    "electron-store": "^8.2.0",
+    "express": "^5.2.1",
+    "lucide-react": "^0.400.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "uuid": "^9.0.1"
+  }
+}

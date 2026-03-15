@@ -1,0 +1,385 @@
+/* ── Overlay ─────────────────────────────────────────────────── */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem;
+  background-color: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(4px);
+}
+
+/* ── Modal ──────────────────────────────────────────────────── */
+.modal {
+  width: 100%;
+  max-width: 42rem;
+  max-height: 94vh;
+  overflow-y: auto;
+  background-color: #232323;
+  border-radius: 1.5rem;
+  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ── Header ─────────────────────────────────────────────────── */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.5rem 1.5rem 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.title {
+  font-family: 'Bebas Neue', 'Impact', sans-serif;
+  font-size: 1.875rem;
+  color: #ffffff;
+}
+
+.closeBtn {
+  padding: 8px;
+  border-radius: 9999px;
+  color: #9ca3af;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+.closeBtn:hover { background-color: rgba(255, 255, 255, 0.1); color: #ffffff; }
+
+/* ── Body ───────────────────────────────────────────────────── */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.5rem;
+}
+
+/* ── Image upload ───────────────────────────────────────────── */
+.imageUpload {
+  position: relative;
+  height: 160px;
+  background-color: #1a1a1a;
+  border-radius: 1rem;
+  overflow: hidden;
+  cursor: pointer;
+  border: 2px dashed rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.imageUpload:hover { background-color: #222; border-color: rgba(255, 255, 255, 0.3); }
+
+.imagePreview {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.imageOverlay {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.15s;
+  color: #ffffff;
+  font-weight: 500;
+  gap: 8px;
+}
+.imageUpload:hover .imageOverlay { opacity: 1; }
+
+.imagePlaceholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  color: #6b7280;
+  font-size: 0.875rem;
+}
+
+/* ── Form rows ──────────────────────────────────────────────── */
+.row2 {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1rem;
+}
+
+.row3 {
+  display: grid;
+  grid-template-columns: 3fr 1fr;
+  gap: 1rem;
+}
+
+/* ── Inputs ─────────────────────────────────────────────────── */
+.input {
+  background-color: #1a1a1a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.75rem;
+  padding: 12px 16px;
+  color: #ffffff;
+  font-size: 1rem;
+  outline: none;
+  width: 100%;
+}
+.input::placeholder { color: #4b5563; }
+.input:focus { border-color: rgba(255, 255, 255, 0.3); }
+
+.inputLg {
+  composes: input;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.select {
+  composes: input;
+}
+
+.servingsWrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.servingsLabel {
+  font-size: 0.75rem;
+  color: #6b7280;
+  margin-bottom: 4px;
+  padding-left: 4px;
+}
+
+.inputCenter {
+  composes: input;
+  text-align: center;
+}
+
+/* ── Description toggle ─────────────────────────────────────── */
+.descToggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background-color: #1a1a1a;
+  border: 1px dashed rgba(255, 255, 255, 0.15);
+  border-radius: 0.75rem;
+  color: #6b7280;
+  font-size: 0.9rem;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  transition: border-color 0.15s, color 0.15s;
+}
+.descToggle:hover { border-color: rgba(255, 255, 255, 0.3); color: #d1d5db; }
+
+.descToggleOpen {
+  composes: descToggle;
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #d1d5db;
+}
+
+.chevron {
+  flex-shrink: 0;
+  transition: transform 0.2s;
+}
+
+.chevronOpen {
+  composes: chevron;
+  transform: rotate(180deg);
+}
+
+.stepsArea {
+  background-color: #1a1a1a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.75rem;
+  padding: 12px 16px;
+  color: #ffffff;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  outline: none;
+  width: 100%;
+  resize: vertical;
+  font-family: inherit;
+}
+.stepsArea::placeholder { color: #4b5563; }
+.stepsArea:focus { border-color: rgba(255, 255, 255, 0.3); }
+
+/* ── Ingredients ────────────────────────────────────────────── */
+.ingredientsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.ingredientsTitle {
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.addIngredientBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: #60a5fa;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.addIngredientBtn:hover { color: #93c5fd; }
+
+.tableWrap {
+  overflow-x: auto;
+  margin: 0 -4px;
+  padding: 0 4px;
+}
+
+.tableHeader {
+  display: grid;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: #6b7280;
+  margin-bottom: 0.5rem;
+  padding: 0 4px;
+  min-width: 460px;
+  grid-template-columns: 1fr 60px 68px 68px 68px 68px 32px;
+}
+
+.tableRow {
+  display: grid;
+  gap: 0.5rem;
+  align-items: start;
+  min-width: 460px;
+  grid-template-columns: 1fr 60px 68px 68px 68px 68px 32px;
+}
+
+.tableRows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cellInput {
+  background-color: #1a1a1a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.5rem;
+  padding: 8px 12px;
+  color: #ffffff;
+  font-size: 0.875rem;
+  outline: none;
+  width: 100%;
+}
+.cellInput::placeholder { color: #4b5563; }
+.cellInput:focus { border-color: rgba(255, 255, 255, 0.3); }
+
+.cellInputCenter {
+  composes: cellInput;
+  text-align: center;
+  padding: 8px;
+}
+
+.removeBtn {
+  padding: 6px;
+  color: #4b5563;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  border-radius: 0.5rem;
+  transition: color 0.15s, background-color 0.15s;
+}
+.removeBtn:hover { color: #f87171; background-color: rgba(127, 29, 29, 0.4); }
+
+/* ── Ingredient name cell ────────────────────────────────────── */
+.nameCell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.notFound {
+  font-size: 0.68rem;
+  color: #f87171;
+  padding-left: 4px;
+}
+
+/* ── Macro cell (input or spinner) ──────────────────────────── */
+.macroCell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.macroSpinner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  width: 100%;
+}
+
+.spinner {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  border-top-color: #60a5fa;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── Totals preview ─────────────────────────────────────────── */
+.totals {
+  background-color: #1a1a1a;
+  border-radius: 1rem;
+  padding: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.totalsLabel { color: #9ca3af; font-size: 0.875rem; }
+
+/* ── Action buttons ─────────────────────────────────────────── */
+.actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  padding-top: 0.5rem;
+}
+
+.cancelBtn {
+  padding: 12px 24px;
+  border-radius: 0.75rem;
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.cancelBtn:hover { background-color: rgba(255, 255, 255, 0.15); }
+
+.submitBtn {
+  padding: 12px 32px;
+  border-radius: 0.75rem;
+  background-color: #dc2626;
+  color: #ffffff;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.submitBtn:hover { background-color: #ef4444; }

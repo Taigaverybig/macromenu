@@ -1,0 +1,294 @@
+import React, { useState, useMemo, useCallback } from 'react'
+import { Recipe, Category } from './types'
+import { useRecipes } from './store/recipes'
+import { useUserProfiles } from './store/userProfiles'
+import MenuCard from './components/MenuCard'
+import RecipeDetail from './components/RecipeDetail'
+import RecipeForm from './components/RecipeForm'
+import TrayBar from './components/TrayBar'
+import ProfileSelect from './components/ProfileSelect'
+import Profile from './components/Profile'
+import { Plus, Search, UtensilsCrossed, Heart } from 'lucide-react'
+import styles from './App.module.css'
+
+const CATEGORIES: Category[] = ['All', 'Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert', 'Drink']
+
+type MacroFilter = 'All' | 'Protein' | 'Carbs' | 'Fat'
+const MACRO_FILTERS: MacroFilter[] = ['All', 'Protein', 'Carbs', 'Fat']
+
+function dominantMacro(r: Recipe): MacroFilter {
+  const p = r.totalProtein * 4
+  const c = r.totalCarbs * 4
+  const f = r.totalFat * 9
+  if (p >= c && p >= f) return 'Protein'
+  if (c >= f) return 'Carbs'
+  return 'Fat'
+}
+
+export default function App() {
+  const { profiles, loading, addProfile, updateProfile, deleteProfile, toggleFavorite, saveProfileData } = useUserProfiles()
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(null)
+
+  const activeProfile = profiles.find(p => p.id === activeProfileId) ?? null
+  const showSelect = !loading && activeProfileId === null
+
+  if (showSelect) {
+    return (
+      <ProfileSelect
+        profiles={profiles}
+        onSelect={setActiveProfileId}
+        onAdd={(name, avatar) => {
+          const p = addProfile(name, avatar)
+          setActiveProfileId(p.id)
+        }}
+        onDelete={deleteProfile}
+        onEditName={(id, val) => {
+          if (val.startsWith('data:')) {
+            updateProfile(id, { avatar: val })
+          } else {
+            updateProfile(id, { name: val })
+          }
+        }}
+      />
+    )
+  }
+
+  return (
+    <MainApp
+      activeProfileId={activeProfileId}
+      activeProfile={activeProfile}
+      onSwitchProfile={() => setActiveProfileId(null)}
+      onSaveProfileData={(data) => activeProfileId && saveProfileData(activeProfileId, data)}
+      onToggleFavorite={(recipeId) => activeProfileId && toggleFavorite(activeProfileId, recipeId)}
+      favorites={activeProfile?.favorites ?? []}
+    />
+  )
+}
+
+interface MainAppProps {
+  activeProfileId: string | null
+  activeProfile: ReturnType<typeof import('./store/userProfiles').useUserProfiles>['profiles'][0] | null
+  onSwitchProfile: () => void
+  onSaveProfileData: (data: import('./types').ProfileData) => void
+  onToggleFavorite: (recipeId: string) => void
+  favorites: string[]
+}
+
+function MainApp({ activeProfile, onSwitchProfile, onSaveProfileData, onToggleFavorite, favorites }: MainAppProps) {
+  const { recipes, addRecipe, updateRecipe, deleteRecipe } = useRecipes()
+  const [search, setSearch] = useState('')
+  const [activeCategory, setActiveCategory] = useState<Category>('All')
+  const [macroFilters, setMacroFilters] = useState<Set<MacroFilter>>(new Set())
+  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false)
+  const [showProfile, setShowProfile] = useState(false)
+  const [viewRecipe, setViewRecipe] = useState<Recipe | null>(null)
+  const [editRecipe, setEditRecipe] = useState<Recipe | null | undefined>(undefined)
+  const [tray, setTray] = useState<Record<string, number>>({})
+
+  const filtered = useMemo(() => {
+    return recipes.filter(r => {
+      const matchCat    = activeCategory === 'All' || r.category === activeCategory
+      const matchSearch = !search || r.name.toLowerCase().includes(search.toLowerCase()) || r.description.toLowerCase().includes(search.toLowerCase())
+      const matchMacro  = macroFilters.size === 0 || macroFilters.has(dominantMacro(r))
+      const matchFav    = !showFavoritesOnly || favorites.includes(r.id)
+      return matchCat && matchSearch && matchMacro && matchFav
+    })
+  }, [recipes, activeCategory, search, macroFilters, showFavoritesOnly, favorites])
+
+  const trayItems = useMemo(() =>
+    recipes
+      .filter(r => tray[r.id] > 0)
+      .map(r => ({ recipe: r, quantity: tray[r.id] })),
+    [recipes, tray]
+  )
+
+  const addToTray = useCallback((recipe: Recipe) => {
+    setTray(prev => ({ ...prev, [recipe.id]: (prev[recipe.id] ?? 0) + 1 }))
+  }, [])
+
+  const removeOneFromTray = useCallback((id: string) => {
+    setTray(prev => {
+      const next = { ...prev, [id]: (prev[id] ?? 1) - 1 }
+      if (next[id] <= 0) delete next[id]
+      return next
+    })
+  }, [])
+
+  const removeFromTray = useCallback((id: string) => {
+    setTray(prev => { const next = { ...prev }; delete next[id]; return next })
+  }, [])
+
+  const clearTray = useCallback(() => setTray({}), [])
+
+  function handleSave(data: Omit<Recipe, 'id' | 'createdAt'>) {
+    if (editRecipe) {
+      updateRecipe(editRecipe.id, data)
+    } else {
+      addRecipe(data)
+    }
+    setEditRecipe(undefined)
+  }
+
+  function handleDelete(id: string) {
+    if (confirm('Delete this recipe?')) {
+      deleteRecipe(id)
+      removeFromTray(id)
+    }
+  }
+
+  return (
+    <div className={styles.root}>
+      <div className={styles.dragRegion} style={{ WebkitAppRegion: 'drag' } as React.CSSProperties} />
+
+      <header className={styles.header}>
+        <div className={styles.headerTop}>
+          <div className={styles.logo}>
+            <div className={styles.logoIcon}>
+              <UtensilsCrossed size={20} className="text-white" />
+            </div>
+            <h1 className={styles.logoTitle}>MacroMenu</h1>
+          </div>
+          <div className={styles.headerActions}>
+            <button onClick={() => setEditRecipe(null)} className={styles.addBtn}>
+              <Plus size={18} />
+              Add Recipe
+            </button>
+            <button
+              onClick={() => setShowProfile(true)}
+              className={styles.profileAvatarBtn}
+              title={activeProfile?.name ?? 'Profile'}
+            >
+              {activeProfile?.avatar
+                ? <img src={activeProfile.avatar} alt={activeProfile.name} className={styles.profileAvatarImg} />
+                : <span className={styles.profileAvatarInitial}>{activeProfile?.name?.[0]?.toUpperCase() ?? '?'}</span>
+              }
+            </button>
+            <button onClick={onSwitchProfile} className={styles.switchProfileBtn} title="Switch profile">
+              Switch
+            </button>
+          </div>
+        </div>
+
+        <div className={styles.searchWrap}>
+          <Search size={16} className={styles.searchIcon} />
+          <input
+            className={styles.searchInput}
+            placeholder="Search recipes…"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </div>
+
+        <div className={styles.filterRow}>
+          <div className={styles.categoryTabs}>
+            {CATEGORIES.map(cat => (
+              <button
+                key={cat}
+                onClick={() => setActiveCategory(cat)}
+                className={activeCategory === cat ? styles.catBtnActive : styles.catBtn}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+          <div className={styles.macroFilters}>
+            <button
+              onClick={() => setShowFavoritesOnly(v => !v)}
+              className={[styles.macroFilterBtn, showFavoritesOnly ? styles.macroFilterFav : ''].filter(Boolean).join(' ')}
+              title="Favorites"
+            >
+              <Heart size={13} style={{ display: 'inline', marginRight: 4, verticalAlign: 'middle' }} />
+              Favorites
+            </button>
+            {MACRO_FILTERS.filter(m => m !== 'All').map(m => {
+              const active = macroFilters.has(m)
+              return (
+                <button
+                  key={m}
+                  onClick={() => setMacroFilters(prev => {
+                    const next = new Set(prev)
+                    next.has(m) ? next.delete(m) : next.add(m)
+                    return next
+                  })}
+                  className={[
+                    styles.macroFilterBtn,
+                    active && m === 'Protein' ? styles.macroFilterProtein : '',
+                    active && m === 'Carbs'   ? styles.macroFilterCarbs   : '',
+                    active && m === 'Fat'     ? styles.macroFilterFat     : '',
+                  ].filter(Boolean).join(' ')}
+                >
+                  High {m}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      </header>
+
+      <main className={styles.main}>
+        {filtered.length === 0 ? (
+          <div className={styles.empty}>
+            <span className="text-7xl mb-4">🍽️</span>
+            <h2 className={styles.emptyTitle}>
+              {recipes.length === 0 ? 'No recipes yet' : 'No results'}
+            </h2>
+            <p className={styles.emptyText}>
+              {recipes.length === 0
+                ? 'Add your first recipe to get started'
+                : 'Try a different search or category'}
+            </p>
+            {recipes.length === 0 && (
+              <button onClick={() => setEditRecipe(null)} className={styles.emptyAddBtn}>
+                <Plus size={18} />
+                Add your first recipe
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="card-grid">
+            {filtered.map(recipe => (
+              <MenuCard
+                key={recipe.id}
+                recipe={recipe}
+                onView={setViewRecipe}
+                onEdit={r => setEditRecipe(r)}
+                onDelete={handleDelete}
+                onAdd={addToTray}
+                onRemoveOne={removeOneFromTray}
+                trayCount={tray[recipe.id] ?? 0}
+                isFavorite={favorites.includes(recipe.id)}
+                onToggleFavorite={() => onToggleFavorite(recipe.id)}
+              />
+            ))}
+          </div>
+        )}
+      </main>
+
+      <TrayBar items={trayItems} onRemove={removeFromTray} onClear={clearTray} />
+
+      {viewRecipe && (
+        <RecipeDetail
+          recipe={viewRecipe}
+          onClose={() => setViewRecipe(null)}
+          onEdit={r => { setViewRecipe(null); setEditRecipe(r) }}
+        />
+      )}
+
+      {showProfile && activeProfile && (
+        <Profile
+          initial={activeProfile.profileData}
+          onSave={onSaveProfileData}
+          onClose={() => setShowProfile(false)}
+        />
+      )}
+
+      {editRecipe !== undefined && (
+        <RecipeForm
+          initial={editRecipe}
+          onSave={handleSave}
+          onClose={() => setEditRecipe(undefined)}
+        />
+      )}
+    </div>
+  )
+}

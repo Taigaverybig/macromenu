@@ -1,0 +1,282 @@
+/* ── Root layout ────────────────────────────────────────────── */
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background-color: #1a1a1a;
+  overflow: hidden;
+}
+
+.dragRegion {
+  height: 36px;
+  width: 100%;
+  flex-shrink: 0;
+  -webkit-app-region: drag;
+}
+
+/* ── Header ─────────────────────────────────────────────────── */
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0 1.5rem 0.75rem;
+  flex-shrink: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* Row 1 */
+.headerTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.logoIcon {
+  width: 40px;
+  height: 40px;
+  background-color: #dc2626;
+  border-radius: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.logoTitle {
+  font-family: 'Bebas Neue', 'Impact', sans-serif;
+  font-size: 2.25rem;
+  letter-spacing: 0.05em;
+  color: #ffffff;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+/* Row 2: Search */
+.searchWrap {
+  position: relative;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #6b7280;
+  pointer-events: none;
+}
+
+.searchInput {
+  width: 100%;
+  background-color: #2a2a2a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.75rem;
+  padding: 10px 16px 10px 40px;
+  color: #ffffff;
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.searchInput::placeholder { color: #4b5563; }
+.searchInput:focus { border-color: rgba(255, 255, 255, 0.3); }
+
+/* Row 3: filters */
+.filterRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+/* ── Category tabs ──────────────────────────────────────────── */
+.categoryTabs {
+  display: flex;
+  gap: 0.375rem;
+  flex-wrap: wrap;
+}
+
+.catBtn {
+  padding: 6px 16px;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: all 0.15s;
+  background-color: transparent;
+  color: #6b7280;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+}
+.catBtn:hover { background-color: #2a2a2a; color: #ffffff; border-color: rgba(255,255,255,0.25); }
+
+.catBtnActive {
+  composes: catBtn;
+  background-color: #dc2626;
+  color: #ffffff;
+  border-color: #dc2626;
+}
+
+/* ── Add Recipe button ──────────────────────────────────────── */
+.addBtn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 9px 18px;
+  background-color: #dc2626;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.875rem;
+  border-radius: 0.75rem;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.15s;
+  white-space: nowrap;
+}
+.addBtn:hover { background-color: #ef4444; }
+
+/* ── Profile button ─────────────────────────────────────────── */
+.profileAvatarBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  background-color: #2a2a2a;
+  color: #9ca3af;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  transition: all 0.15s;
+  flex-shrink: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.profileAvatarBtn:hover { background-color: #333; color: #ffffff; border-color: rgba(255,255,255,0.25); }
+
+.profileAvatarImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0.75rem;
+}
+
+.profileAvatarInitial {
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+  font-family: 'Bebas Neue', sans-serif;
+  letter-spacing: 0.5px;
+}
+
+.switchProfileBtn {
+  padding: 6px 12px;
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 0.5rem;
+  color: #9ca3af;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.switchProfileBtn:hover { background: #2a2a2a; color: #fff; border-color: rgba(255,255,255,0.3); }
+
+/* ── Macro filters ──────────────────────────────────────────── */
+.macroFilters {
+  display: flex;
+  gap: 0.375rem;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.macroFilterBtn {
+  padding: 6px 14px;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: transparent;
+  color: #6b7280;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.macroFilterBtn:hover { color: #d1d5db; border-color: rgba(255,255,255,0.25); }
+
+.macroFilterProtein { background: #1e3a5f; color: #60a5fa; border-color: #1d4ed8; }
+.macroFilterCarbs   { background: #3d2e00; color: #fbbf24; border-color: #92400e; }
+.macroFilterFat     { background: #3d1a00; color: #fb923c; border-color: #9a3412; }
+.macroFilterFav     { background: #3d001a; color: #fb6f9a; border-color: #941240; }
+
+/* ── Main content ───────────────────────────────────────────── */
+.main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 1.5rem 1rem;
+}
+
+/* ── Empty state ────────────────────────────────────────────── */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  text-align: center;
+}
+
+.emptyTitle {
+  font-family: 'Bebas Neue', 'Impact', sans-serif;
+  font-size: 1.875rem;
+  color: #9ca3af;
+  margin-bottom: 8px;
+}
+
+.emptyText {
+  color: #4b5563;
+  margin-bottom: 24px;
+}
+
+.emptyAddBtn {
+  composes: addBtn;
+  padding: 12px 24px;
+}
+
+/* ── Tablet / Mobile responsive ─────────────────────────────── */
+@media (max-width: 768px) {
+  .dragRegion { height: 0; }
+
+  .header { padding: 0.75rem 1rem 0.75rem; gap: 0.5rem; }
+
+  .logoTitle { font-size: 1.1rem; }
+
+  .addBtn span { display: none; }
+
+  .filterRow {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .categoryTabs { overflow-x: auto; padding-bottom: 2px; flex-wrap: nowrap; }
+
+  .macroFilters { flex-wrap: wrap; }
+
+  .main { padding: 0 0.75rem 1rem; }
+}
+
+@media (max-width: 480px) {
+  .headerTop { gap: 0.5rem; }
+  .headerActions { gap: 0.375rem; }
+  .switchProfileBtn { font-size: 0.7rem; padding: 5px 8px; }
+}
