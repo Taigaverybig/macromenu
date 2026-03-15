@@ -134,6 +134,7 @@ function MainApp({ activeProfile, installBanner, onSwitchProfile, onSaveProfileD
 
   // ── SW update banner ────────────────────────────────────────────────────────
   const [updateAvailable, setUpdateAvailable] = useState(false)
+  const [checking, setChecking] = useState(false)
 
   useEffect(() => {
     const handler = () => setUpdateAvailable(true)
@@ -142,11 +143,29 @@ function MainApp({ activeProfile, installBanner, onSwitchProfile, onSaveProfileD
   }, [])
 
   function handleUpdate() {
-    // Listen for the SW controller change, then reload once to apply the update
     navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true })
     navigator.serviceWorker.ready.then(reg => {
       reg.waiting?.postMessage({ type: 'SKIP_WAITING' })
     })
+  }
+
+  // Manually force the service worker to check Vercel for a new version
+  async function handleCheckUpdate() {
+    if (!('serviceWorker' in navigator)) return
+    setChecking(true)
+    try {
+      const reg = await navigator.serviceWorker.ready
+      await reg.update()           // asks SW to re-fetch itself from server
+      setTimeout(() => {
+        setChecking(false)
+        // If no update banner appeared after 3s, we're already up to date
+        if (!updateAvailable) {
+          alert('✓ You are on the latest version.')
+        }
+      }, 3000)
+    } catch {
+      setChecking(false)
+    }
   }
   const [activeCategory, setActiveCategory] = useState<Category>('All')
   const [macroFilters, setMacroFilters] = useState<Set<MacroFilter>>(new Set())
@@ -298,11 +317,20 @@ function MainApp({ activeProfile, installBanner, onSwitchProfile, onSaveProfileD
             </button>
             {!IS_ELECTRON && (
               <>
-                <button onClick={handleExport} className={styles.backupBtn} title="Backup your data">
+                <button onClick={handleExport} className={styles.backupBtn} title="Save backup (download recipes + profiles as a file)">
                   <Download size={15} />
                 </button>
-                <button onClick={handleImport} className={styles.backupBtn} title="Restore from backup">
+                <button onClick={handleImport} className={styles.backupBtn} title="Restore from backup file">
                   <DatabaseBackup size={15} />
+                </button>
+                <button
+                  onClick={handleCheckUpdate}
+                  className={styles.backupBtn}
+                  title="Check for app update"
+                  disabled={checking}
+                  style={checking ? { opacity: 0.5 } : undefined}
+                >
+                  <RefreshCw size={15} className={checking ? styles.spinning : undefined} />
                 </button>
               </>
             )}

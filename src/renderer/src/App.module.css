@@ -44,6 +44,14 @@
 }
 .backupBtn:hover { background: #2a2a2a; color: #fff; }
 
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
 /* ── PWA Install Banner ─────────────────────────────────────── */
 .installBanner {
   display: flex;
