@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { Recipe, Category, ProfileData } from './types'
 import { useRecipes } from './store/recipes'
 import { useUserProfiles } from './store/userProfiles'
-import { useGroupRecipes, useGroupProfiles, joinGroup } from './store/groupStore'
+import { useGroupRecipes, useGroupProfiles, joinGroup, createGroup } from './store/groupStore'
 import MenuCard from './components/MenuCard'
 import RecipeDetail from './components/RecipeDetail'
 import RecipeForm from './components/RecipeForm'
@@ -110,9 +110,16 @@ export default function App() {
     const group = await joinGroup(code)
     if (!group) return 'Group not found. Check the code and try again.'
     handleGroupSelect(group.id, group.code)
-    // Small delay so the user sees the success message before reload
     setTimeout(() => window.location.reload(), 800)
     return null
+  }
+
+  async function handleCreateGroup(name: string): Promise<{ code: string } | null> {
+    const group = await createGroup(name)
+    if (!group) return null
+    handleGroupSelect(group.id, group.code)
+    setTimeout(() => window.location.reload(), 1200)
+    return { code: group.code }
   }
 
   // ── Routing ──────────────────────────────────────────────────────────────
@@ -122,6 +129,7 @@ export default function App() {
         installBanner={installBanner}
         onSwitchGroup={handleLeaveGroup}
         onJoinGroup={handleJoinGroup}
+        onCreateGroup={handleCreateGroup}
       />
     )
   }
@@ -132,6 +140,7 @@ export default function App() {
       installBanner={installBanner}
       onSwitchGroup={handleLeaveGroup}
       onJoinGroup={handleJoinGroup}
+      onCreateGroup={handleCreateGroup}
     />
   )
 }
@@ -144,9 +153,10 @@ interface SoloAppProps {
   installBanner: React.ReactNode
   onSwitchGroup: () => void
   onJoinGroup: (code: string) => Promise<string | null>
+  onCreateGroup: (name: string) => Promise<{ code: string } | null>
 }
 
-function SoloApp({ installBanner, onSwitchGroup, onJoinGroup }: SoloAppProps) {
+function SoloApp({ installBanner, onSwitchGroup, onJoinGroup, onCreateGroup }: SoloAppProps) {
   const profileStore = useUserProfiles()
   const recipeStore  = useRecipes()
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null)
@@ -181,6 +191,7 @@ function SoloApp({ installBanner, onSwitchGroup, onJoinGroup }: SoloAppProps) {
       onSwitchProfile={() => setActiveProfileId(null)}
       onSwitchGroup={onSwitchGroup}
       onJoinGroup={onJoinGroup}
+      onCreateGroup={onCreateGroup}
       onSaveProfileData={(data) =>
         activeProfileId && profileStore.saveProfileData(activeProfileId, data)
       }
@@ -201,9 +212,10 @@ interface GroupAppProps {
   installBanner: React.ReactNode
   onSwitchGroup: () => void
   onJoinGroup: (code: string) => Promise<string | null>
+  onCreateGroup: (name: string) => Promise<{ code: string } | null>
 }
 
-function GroupApp({ groupId, installBanner, onSwitchGroup, onJoinGroup }: GroupAppProps) {
+function GroupApp({ groupId, installBanner, onSwitchGroup, onJoinGroup, onCreateGroup }: GroupAppProps) {
   const profileStore = useGroupProfiles(groupId)
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null)
   const activeProfile = profileStore.profiles.find(p => p.id === activeProfileId) ?? null
@@ -249,6 +261,7 @@ function GroupApp({ groupId, installBanner, onSwitchGroup, onJoinGroup }: GroupA
       onSwitchProfile={() => setActiveProfileId(null)}
       onSwitchGroup={onSwitchGroup}
       onJoinGroup={onJoinGroup}
+      onCreateGroup={onCreateGroup}
       onSaveProfileData={(data) =>
         activeProfileId && profileStore.saveProfileData(activeProfileId, data)
       }
@@ -276,6 +289,7 @@ interface MainAppProps {
   onSwitchProfile: () => void
   onSwitchGroup: () => void
   onJoinGroup: (code: string) => Promise<string | null>
+  onCreateGroup: (name: string) => Promise<{ code: string } | null>
   onSaveProfileData: (data: ProfileData) => void
   onToggleFavorite: (recipeId: string) => void
   favorites: string[]
@@ -285,7 +299,7 @@ interface MainAppProps {
 function MainApp({
   recipes, addRecipe, updateRecipe, deleteRecipe,
   activeProfile, installBanner,
-  onSwitchProfile, onSwitchGroup, onJoinGroup, onSaveProfileData, onToggleFavorite,
+  onSwitchProfile, onSwitchGroup, onJoinGroup, onCreateGroup, onSaveProfileData, onToggleFavorite,
   favorites, groupCode,
 }: MainAppProps) {
   const [search,            setSearch]            = useState('')
@@ -618,6 +632,7 @@ function MainApp({
           onClose={() => setShowProfile(false)}
           currentGroupCode={groupCode}
           onJoinGroup={onJoinGroup}
+          onCreateGroup={onCreateGroup}
         />
       )}
 

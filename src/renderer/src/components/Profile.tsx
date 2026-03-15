@@ -11,6 +11,8 @@ interface Props {
   currentGroupCode?: string
   /** Called with a 6-char code; returns an error string or null on success */
   onJoinGroup?: (code: string) => Promise<string | null>
+  /** Called to create a new group; returns { code } or null on failure */
+  onCreateGroup?: (name: string) => Promise<{ code: string } | null>
 }
 
 const ACTIVITY_OPTIONS: { value: ActivityLevel; label: string; sub: string }[] = [
@@ -81,15 +83,19 @@ function bfLabel(bf: number) {
   return 'High'
 }
 
-export default function Profile({ initial, onSave, onClose, currentGroupCode, onJoinGroup }: Props) {
+export default function Profile({ initial, onSave, onClose, currentGroupCode, onJoinGroup, onCreateGroup }: Props) {
   const [form, setForm] = useState<ProfileData>(initial ?? DEFAULT_FORM)
   const t = calc(form)
 
-  // Group join state
-  const [groupCode, setGroupCode]     = useState('')
+  // Group section state
+  type GroupTab = 'join' | 'create'
+  const [groupTab,     setGroupTab]     = useState<GroupTab>('join')
+  const [groupCode,    setGroupCode]    = useState('')
+  const [groupName,    setGroupName]    = useState('')
   const [groupLoading, setGroupLoading] = useState(false)
-  const [groupError, setGroupError]   = useState('')
+  const [groupError,   setGroupError]   = useState('')
   const [groupSuccess, setGroupSuccess] = useState(false)
+  const [createdCode,  setCreatedCode]  = useState('')
 
   async function handleJoinGroup() {
     if (!onJoinGroup || groupCode.trim().length < 6) {
@@ -101,6 +107,17 @@ export default function Profile({ initial, onSave, onClose, currentGroupCode, on
     const err = await onJoinGroup(groupCode.trim())
     setGroupLoading(false)
     if (err) { setGroupError(err); return }
+    setGroupSuccess(true)
+  }
+
+  async function handleCreateGroup() {
+    if (!onCreateGroup) return
+    setGroupLoading(true)
+    setGroupError('')
+    const result = await onCreateGroup(groupName.trim())
+    setGroupLoading(false)
+    if (!result) { setGroupError('Could not create group. Check your connection.'); return }
+    setCreatedCode(result.code)
     setGroupSuccess(true)
   }
 
@@ -224,38 +241,102 @@ export default function Profile({ initial, onSave, onClose, currentGroupCode, on
               </div>
             </div>
 
-            {/* Group */}
+            {/* Group sharing */}
             <div>
               <p className={styles.sectionTitle}>Group Sharing</p>
-              {currentGroupCode ? (
+
+              {/* Show current code if already in a group */}
+              {currentGroupCode && (
                 <div className={styles.groupInfo}>
                   <span className={styles.groupInfoLabel}>Current group code</span>
                   <span className={styles.groupInfoCode}>{currentGroupCode}</span>
                 </div>
-              ) : null}
-              {groupSuccess ? (
-                <p className={styles.groupSuccessMsg}>✓ Joined! Reloading…</p>
-              ) : (
-                <div className={styles.groupJoinRow}>
-                  <input
-                    className={`${styles.input} ${styles.groupCodeInput}`}
-                    placeholder={currentGroupCode ? 'New code to switch group' : 'Enter group code'}
-                    value={groupCode}
-                    onChange={e => { setGroupCode(e.target.value.toUpperCase()); setGroupError('') }}
-                    onKeyDown={e => e.key === 'Enter' && handleJoinGroup()}
-                    maxLength={6}
-                  />
-                  <button
-                    type="button"
-                    className={styles.groupJoinBtn}
-                    onClick={handleJoinGroup}
-                    disabled={groupLoading || !onJoinGroup}
-                  >
-                    {groupLoading ? '…' : 'Join'}
-                  </button>
-                </div>
               )}
-              {groupError && <p className={styles.groupError}>{groupError}</p>}
+
+              {/* Tab toggle: Join / Create */}
+              <div className={styles.groupTabs}>
+                <button
+                  type="button"
+                  className={groupTab === 'join' ? styles.groupTabActive : styles.groupTab}
+                  onClick={() => { setGroupTab('join'); setGroupError(''); setGroupSuccess(false) }}
+                >
+                  Join a Group
+                </button>
+                <button
+                  type="button"
+                  className={groupTab === 'create' ? styles.groupTabActive : styles.groupTab}
+                  onClick={() => { setGroupTab('create'); setGroupError(''); setGroupSuccess(false) }}
+                >
+                  Create a Group
+                </button>
+              </div>
+
+              {/* Join tab */}
+              {groupTab === 'join' && (
+                groupSuccess ? (
+                  <p className={styles.groupSuccessMsg}>✓ Joined! Reloading…</p>
+                ) : (
+                  <>
+                    <div className={styles.groupJoinRow}>
+                      <input
+                        className={`${styles.input} ${styles.groupCodeInput}`}
+                        placeholder="Enter 6-char code"
+                        value={groupCode}
+                        onChange={e => { setGroupCode(e.target.value.toUpperCase()); setGroupError('') }}
+                        onKeyDown={e => e.key === 'Enter' && handleJoinGroup()}
+                        maxLength={6}
+                      />
+                      <button
+                        type="button"
+                        className={styles.groupJoinBtn}
+                        onClick={handleJoinGroup}
+                        disabled={groupLoading || !onJoinGroup}
+                      >
+                        {groupLoading ? '…' : 'Join'}
+                      </button>
+                    </div>
+                    {groupError && <p className={styles.groupError}>{groupError}</p>}
+                  </>
+                )
+              )}
+
+              {/* Create tab */}
+              {groupTab === 'create' && (
+                groupSuccess ? (
+                  <div className={styles.groupCreated}>
+                    <p className={styles.groupSuccessMsg}>✓ Group created!</p>
+                    <p className={styles.groupInfoLabel} style={{ textAlign: 'center', marginBottom: 6 }}>
+                      Share this code with your group:
+                    </p>
+                    <div className={styles.groupCreatedCode}>{createdCode}</div>
+                    <p className={styles.groupError} style={{ color: '#9ca3af', marginTop: 4 }}>
+                      Reloading into group mode…
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <div className={styles.groupJoinRow}>
+                      <input
+                        className={styles.input}
+                        placeholder="Group name (optional)"
+                        value={groupName}
+                        onChange={e => { setGroupName(e.target.value); setGroupError('') }}
+                        onKeyDown={e => e.key === 'Enter' && handleCreateGroup()}
+                        maxLength={40}
+                      />
+                      <button
+                        type="button"
+                        className={styles.groupJoinBtn}
+                        onClick={handleCreateGroup}
+                        disabled={groupLoading || !onCreateGroup}
+                      >
+                        {groupLoading ? '…' : 'Create'}
+                      </button>
+                    </div>
+                    {groupError && <p className={styles.groupError}>{groupError}</p>}
+                  </>
+                )
+              )}
             </div>
 
           </div>
