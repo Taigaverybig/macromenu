@@ -223,3 +223,10 @@
   .avatarWrap, .avatarImg, .avatarPlaceholder, .addCard { width: 90px; height: 90px; }
   .grid { gap: 20px; }
 }
+
+@media (max-width: 400px) {
+  .heading { font-size: 26px; margin-bottom: 24px; }
+  .profileCard { width: 80px; }
+  .avatarWrap, .avatarImg, .avatarPlaceholder, .addCard { width: 72px; height: 72px; }
+  .grid { gap: 14px; flex-wrap: wrap; justify-content: center; }
+}

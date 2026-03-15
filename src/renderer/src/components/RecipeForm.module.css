@@ -339,6 +339,35 @@
   to { transform: rotate(360deg); }
 }
 
+/* ── Mobile ─────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  .overlay {
+    padding: 0;
+    align-items: flex-end;
+  }
+
+  /* Slide up from bottom, full screen on mobile */
+  .modal {
+    max-width: 100%;
+    max-height: 96vh;
+    border-radius: 1.5rem 1.5rem 0 0;
+  }
+
+  .body { padding: 1rem; gap: 1rem; }
+
+  /* Stack name + category vertically */
+  .row2 { grid-template-columns: 1fr; }
+
+  /* Stack description toggle + servings vertically */
+  .row3 { grid-template-columns: 1fr; }
+
+  /* Larger touch targets for inputs */
+  .input, .inputLg, .inputCenter, .select { padding: 14px 16px; font-size: 1rem; }
+
+  .actions { flex-direction: column-reverse; }
+  .cancelBtn, .submitBtn { width: 100%; text-align: center; padding: 14px; }
+}
+
 /* ── Totals preview ─────────────────────────────────────────── */
 .totals {
   background-color: #1a1a1a;
