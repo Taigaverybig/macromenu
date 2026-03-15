@@ -57,6 +57,36 @@
   border-radius: 9999px;
 }
 
+/* Creator avatar — bottom-right corner of the recipe image */
+.creatorAvatar {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  background: #2a2a2a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.creatorAvatarImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.creatorAvatarInitial {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  line-height: 1;
+}
+
 /* ── Info panel ─────────────────────────────────────────────── */
 .info {
   display: flex;

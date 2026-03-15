@@ -58,6 +58,15 @@ export default function MenuCard({ recipe, onView, onEdit, onDelete, onAdd, onRe
         <span className={`${styles.categoryBadge} ${CATEGORY_COLORS[recipe.category] ?? 'bg-gray-600'}`}>
           {recipe.category}
         </span>
+        {/* Creator avatar — shown in group mode when a recipe has a creator */}
+        {recipe.creatorAvatar || recipe.creatorName ? (
+          <div className={styles.creatorAvatar} title={recipe.creatorName ? `By ${recipe.creatorName}` : ''}>
+            {recipe.creatorAvatar
+              ? <img src={recipe.creatorAvatar} alt={recipe.creatorName ?? ''} className={styles.creatorAvatarImg} />
+              : <span className={styles.creatorAvatarInitial}>{recipe.creatorName?.[0]?.toUpperCase() ?? '?'}</span>
+            }
+          </div>
+        ) : null}
       </div>
 
       <div className={styles.info}>

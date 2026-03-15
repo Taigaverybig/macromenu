@@ -23,6 +23,17 @@ export interface Recipe {
   totalCarbs: number
   totalFat: number
   createdAt: string
+  // Group mode: who created this recipe (denormalized for fast display)
+  creatorId?: string
+  creatorName?: string
+  creatorAvatar?: string | null
+}
+
+export interface Group {
+  id: string
+  code: string       // 6-character invite code (e.g. "ABCD12")
+  name: string
+  createdAt: string
 }
 
 export type Category = 'All' | 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack' | 'Dessert' | 'Drink'

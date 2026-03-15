@@ -1,15 +1,23 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
-import { Recipe, Category } from './types'
+import { Recipe, Category, ProfileData } from './types'
 import { useRecipes } from './store/recipes'
 import { useUserProfiles } from './store/userProfiles'
+import { useGroupRecipes, useGroupProfiles } from './store/groupStore'
 import MenuCard from './components/MenuCard'
 import RecipeDetail from './components/RecipeDetail'
 import RecipeForm from './components/RecipeForm'
 import TrayBar from './components/TrayBar'
 import ProfileSelect from './components/ProfileSelect'
+import GroupSelect from './components/GroupSelect'
 import Profile from './components/Profile'
-import { Plus, Search, UtensilsCrossed, Heart, Download, X, RefreshCw, DatabaseBackup } from 'lucide-react'
+import {
+  Plus, Search, UtensilsCrossed, Heart, Download,
+  X, RefreshCw, DatabaseBackup, LogOut,
+} from 'lucide-react'
 import styles from './App.module.css'
+
+// Detect whether we're running inside the Electron desktop app
+const IS_ELECTRON = /Electron/.test(navigator.userAgent)
 
 const CATEGORIES: Category[] = ['All', 'Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert', 'Drink']
 
@@ -25,13 +33,22 @@ function dominantMacro(r: Recipe): MacroFilter {
   return 'Fat'
 }
 
-export default function App() {
-  const { profiles, loading, addProfile, updateProfile, deleteProfile, toggleFavorite, saveProfileData } = useUserProfiles()
-  const [activeProfileId, setActiveProfileId] = useState<string | null>(null)
+// ─────────────────────────────────────────────────────────────────────────────
+// Root — manages group mode selection and the PWA install prompt.
+// The install prompt is captured here (at the very top of the React tree)
+// because Chrome fires `beforeinstallprompt` on first page load, before any
+// profile or group is selected.
+// ─────────────────────────────────────────────────────────────────────────────
 
-  // ── PWA install prompt (must live here so it catches the event on first load) ──
-  // Chrome fires 'beforeinstallprompt' immediately when the page loads —
-  // before any profile is selected — so it must be registered at the root level.
+export default function App() {
+  // null  → show GroupSelect (first visit or after leaving a group)
+  // "solo"  → single-device localStorage mode
+  // <uuid>  → group mode via Supabase
+  const [groupId, setGroupId] = useState<string | null>(() =>
+    localStorage.getItem('macromenu_group_id')
+  )
+
+  // ── PWA install prompt ───────────────────────────────────────────────────
   const installPrompt = useRef<any>(null)
   const [showInstallBanner, setShowInstallBanner] = useState(false)
 
@@ -55,9 +72,6 @@ export default function App() {
     if (outcome === 'accepted') window.location.reload()
   }
 
-  const activeProfile = profiles.find(p => p.id === activeProfileId) ?? null
-  const showSelect = !loading && activeProfileId === null
-
   const installBanner = showInstallBanner && (
     <div className={styles.installBanner}>
       <div className={styles.installBannerLeft}>
@@ -78,24 +92,78 @@ export default function App() {
     </div>
   )
 
-  if (showSelect) {
+  // ── Group selection handlers ─────────────────────────────────────────────
+  function handleGroupSelect(idOrSolo: string, code?: string) {
+    localStorage.setItem('macromenu_group_id', idOrSolo)
+    if (code) localStorage.setItem('macromenu_group_code', code)
+    else      localStorage.removeItem('macromenu_group_code')
+    setGroupId(idOrSolo)
+  }
+
+  function handleLeaveGroup() {
+    localStorage.removeItem('macromenu_group_id')
+    localStorage.removeItem('macromenu_group_code')
+    setGroupId(null)
+  }
+
+  // ── Routing ──────────────────────────────────────────────────────────────
+  if (groupId === null) {
+    return (
+      <>
+        {installBanner}
+        <GroupSelect onSelect={handleGroupSelect} />
+      </>
+    )
+  }
+
+  if (groupId === 'solo') {
+    return (
+      <SoloApp
+        installBanner={installBanner}
+        onSwitchGroup={handleLeaveGroup}
+      />
+    )
+  }
+
+  return (
+    <GroupApp
+      groupId={groupId}
+      installBanner={installBanner}
+      onSwitchGroup={handleLeaveGroup}
+    />
+  )
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SoloApp — single-device mode, uses localStorage via the existing hooks.
+// ─────────────────────────────────────────────────────────────────────────────
+
+interface SoloAppProps {
+  installBanner: React.ReactNode
+  onSwitchGroup: () => void
+}
+
+function SoloApp({ installBanner, onSwitchGroup }: SoloAppProps) {
+  const profileStore = useUserProfiles()
+  const recipeStore  = useRecipes()
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(null)
+  const activeProfile = profileStore.profiles.find(p => p.id === activeProfileId) ?? null
+
+  if (!profileStore.loading && activeProfileId === null) {
     return (
       <>
         {installBanner}
         <ProfileSelect
-          profiles={profiles}
+          profiles={profileStore.profiles}
           onSelect={setActiveProfileId}
           onAdd={(name, avatar) => {
-            const p = addProfile(name, avatar)
+            const p = profileStore.addProfile(name, avatar)
             setActiveProfileId(p.id)
           }}
-          onDelete={deleteProfile}
+          onDelete={profileStore.deleteProfile}
           onEditName={(id, val) => {
-            if (val.startsWith('data:')) {
-              updateProfile(id, { avatar: val })
-            } else {
-              updateProfile(id, { name: val })
-            }
+            if (val.startsWith('data:')) profileStore.updateProfile(id, { avatar: val })
+            else profileStore.updateProfile(id, { name: val })
           }}
         />
       </>
@@ -104,37 +172,127 @@ export default function App() {
 
   return (
     <MainApp
-      activeProfileId={activeProfileId}
+      {...recipeStore}
       activeProfile={activeProfile}
       installBanner={installBanner}
       onSwitchProfile={() => setActiveProfileId(null)}
-      onSaveProfileData={(data) => activeProfileId && saveProfileData(activeProfileId, data)}
-      onToggleFavorite={(recipeId) => activeProfileId && toggleFavorite(activeProfileId, recipeId)}
+      onSwitchGroup={onSwitchGroup}
+      onSaveProfileData={(data) =>
+        activeProfileId && profileStore.saveProfileData(activeProfileId, data)
+      }
+      onToggleFavorite={(recipeId) =>
+        activeProfileId && profileStore.toggleFavorite(activeProfileId, recipeId)
+      }
       favorites={activeProfile?.favorites ?? []}
     />
   )
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// GroupApp — Supabase-backed, shared across all group members.
+// ─────────────────────────────────────────────────────────────────────────────
+
+interface GroupAppProps {
+  groupId: string
+  installBanner: React.ReactNode
+  onSwitchGroup: () => void
+}
+
+function GroupApp({ groupId, installBanner, onSwitchGroup }: GroupAppProps) {
+  const profileStore = useGroupProfiles(groupId)
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(null)
+  const activeProfile = profileStore.profiles.find(p => p.id === activeProfileId) ?? null
+
+  // Pass the active profile's info to the recipe store so new recipes are stamped
+  const recipeStore = useGroupRecipes(
+    groupId,
+    activeProfileId,
+    activeProfile?.name ?? '',
+    activeProfile?.avatar ?? null,
+  )
+
+  // Retrieve the group code from localStorage so we can show it in the header
+  // (stored when the group was created / joined)
+  const groupCode = localStorage.getItem('macromenu_group_code') ?? ''
+
+  if (!profileStore.loading && activeProfileId === null) {
+    return (
+      <>
+        {installBanner}
+        <ProfileSelect
+          profiles={profileStore.profiles}
+          onSelect={setActiveProfileId}
+          onAdd={async (name, avatar) => {
+            const p = await profileStore.addProfile(name, avatar)
+            setActiveProfileId(p.id)
+          }}
+          onDelete={profileStore.deleteProfile}
+          onEditName={(id, val) => {
+            if (val.startsWith('data:')) profileStore.updateProfile(id, { avatar: val })
+            else profileStore.updateProfile(id, { name: val })
+          }}
+        />
+      </>
+    )
+  }
+
+  return (
+    <MainApp
+      {...recipeStore}
+      activeProfile={activeProfile}
+      installBanner={installBanner}
+      onSwitchProfile={() => setActiveProfileId(null)}
+      onSwitchGroup={onSwitchGroup}
+      onSaveProfileData={(data) =>
+        activeProfileId && profileStore.saveProfileData(activeProfileId, data)
+      }
+      onToggleFavorite={(recipeId) =>
+        activeProfileId && profileStore.toggleFavorite(activeProfileId, recipeId)
+      }
+      favorites={activeProfile?.favorites ?? []}
+      groupCode={groupCode}
+    />
+  )
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MainApp — the actual recipe browser UI.
+// Receives all data/mutators as props so it works with both solo and group modes.
+// ─────────────────────────────────────────────────────────────────────────────
+
 interface MainAppProps {
-  activeProfileId: string | null
+  recipes: Recipe[]
+  addRecipe: (data: Omit<Recipe, 'id' | 'createdAt'>) => void
+  updateRecipe: (id: string, updates: Partial<Recipe>) => void
+  deleteRecipe: (id: string) => void
   activeProfile: ReturnType<typeof import('./store/userProfiles').useUserProfiles>['profiles'][0] | null
   installBanner: React.ReactNode
   onSwitchProfile: () => void
-  onSaveProfileData: (data: import('./types').ProfileData) => void
+  onSwitchGroup: () => void
+  onSaveProfileData: (data: ProfileData) => void
   onToggleFavorite: (recipeId: string) => void
   favorites: string[]
+  groupCode?: string   // shown in header when in group mode
 }
 
-// True when running inside the Electron desktop app (not a browser)
-const IS_ELECTRON = /Electron/.test(navigator.userAgent)
+function MainApp({
+  recipes, addRecipe, updateRecipe, deleteRecipe,
+  activeProfile, installBanner,
+  onSwitchProfile, onSwitchGroup, onSaveProfileData, onToggleFavorite,
+  favorites, groupCode,
+}: MainAppProps) {
+  const [search,            setSearch]            = useState('')
+  const [activeCategory,    setActiveCategory]    = useState<Category>('All')
+  const [macroFilters,      setMacroFilters]      = useState<Set<MacroFilter>>(new Set())
+  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false)
+  const [showProfile,       setShowProfile]       = useState(false)
+  const [viewRecipe,        setViewRecipe]        = useState<Recipe | null>(null)
+  const [editRecipe,        setEditRecipe]        = useState<Recipe | null | undefined>(undefined)
+  const [tray,              setTray]              = useState<Record<string, number>>({})
 
-function MainApp({ activeProfile, installBanner, onSwitchProfile, onSaveProfileData, onToggleFavorite, favorites }: MainAppProps) {
-  const { recipes, addRecipe, updateRecipe, deleteRecipe } = useRecipes()
-  const [search, setSearch] = useState('')
-
-  // ── SW update banner ────────────────────────────────────────────────────────
+  // ── SW update banner ─────────────────────────────────────────────────────
   const [updateAvailable, setUpdateAvailable] = useState(false)
-  const [checking, setChecking] = useState(false)
+  const [checking,        setChecking]        = useState(false)
 
   useEffect(() => {
     const handler = () => setUpdateAvailable(true)
@@ -144,51 +302,37 @@ function MainApp({ activeProfile, installBanner, onSwitchProfile, onSaveProfileD
 
   function handleUpdate() {
     navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true })
-    navigator.serviceWorker.ready.then(reg => {
-      reg.waiting?.postMessage({ type: 'SKIP_WAITING' })
-    })
+    navigator.serviceWorker.ready.then(reg => { reg.waiting?.postMessage({ type: 'SKIP_WAITING' }) })
   }
 
-  // Manually force the service worker to check Vercel for a new version
   async function handleCheckUpdate() {
     if (!('serviceWorker' in navigator)) return
     setChecking(true)
     try {
       const reg = await navigator.serviceWorker.ready
-      await reg.update()           // asks SW to re-fetch itself from server
+      await reg.update()
       setTimeout(() => {
         setChecking(false)
-        // If no update banner appeared after 3s, we're already up to date
-        if (!updateAvailable) {
-          alert('✓ You are on the latest version.')
-        }
+        if (!updateAvailable) alert('✓ You are on the latest version.')
       }, 3000)
-    } catch {
-      setChecking(false)
-    }
+    } catch { setChecking(false) }
   }
-  const [activeCategory, setActiveCategory] = useState<Category>('All')
-  const [macroFilters, setMacroFilters] = useState<Set<MacroFilter>>(new Set())
-  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false)
-  const [showProfile, setShowProfile] = useState(false)
-  const [viewRecipe, setViewRecipe] = useState<Recipe | null>(null)
-  const [editRecipe, setEditRecipe] = useState<Recipe | null | undefined>(undefined)
-  const [tray, setTray] = useState<Record<string, number>>({})
 
-  const filtered = useMemo(() => {
-    return recipes.filter(r => {
+  // ── Filtering ────────────────────────────────────────────────────────────
+  const filtered = useMemo(() =>
+    recipes.filter(r => {
       const matchCat    = activeCategory === 'All' || r.category === activeCategory
       const matchSearch = !search || r.name.toLowerCase().includes(search.toLowerCase()) || r.description.toLowerCase().includes(search.toLowerCase())
       const matchMacro  = macroFilters.size === 0 || macroFilters.has(dominantMacro(r))
       const matchFav    = !showFavoritesOnly || favorites.includes(r.id)
       return matchCat && matchSearch && matchMacro && matchFav
-    })
-  }, [recipes, activeCategory, search, macroFilters, showFavoritesOnly, favorites])
+    }),
+    [recipes, activeCategory, search, macroFilters, showFavoritesOnly, favorites]
+  )
 
+  // ── Tray ─────────────────────────────────────────────────────────────────
   const trayItems = useMemo(() =>
-    recipes
-      .filter(r => tray[r.id] > 0)
-      .map(r => ({ recipe: r, quantity: tray[r.id] })),
+    recipes.filter(r => tray[r.id] > 0).map(r => ({ recipe: r, quantity: tray[r.id] })),
     [recipes, tray]
   )
 
@@ -210,12 +354,10 @@ function MainApp({ activeProfile, installBanner, onSwitchProfile, onSaveProfileD
 
   const clearTray = useCallback(() => setTray({}), [])
 
+  // ── Save / delete handlers ────────────────────────────────────────────────
   function handleSave(data: Omit<Recipe, 'id' | 'createdAt'>) {
-    if (editRecipe) {
-      updateRecipe(editRecipe.id, data)
-    } else {
-      addRecipe(data)
-    }
+    if (editRecipe) updateRecipe(editRecipe.id, data)
+    else addRecipe(data)
     setEditRecipe(undefined)
   }
 
@@ -226,10 +368,7 @@ function MainApp({ activeProfile, installBanner, onSwitchProfile, onSaveProfileD
     }
   }
 
-  // ── Backup / Restore (deep saves) ────────────────────────────────────────────
-  // Exports all recipes + profiles as a JSON file the user can save anywhere.
-  // Importing it later restores everything even after uninstalling the app.
-
+  // ── Backup / restore (solo mode only; in group mode use Supabase) ─────────
   function handleExport() {
     const backup = {
       version: 1,
@@ -240,16 +379,13 @@ function MainApp({ activeProfile, installBanner, onSwitchProfile, onSaveProfileD
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
     const url  = URL.createObjectURL(blob)
     const a    = document.createElement('a')
-    a.href     = url
-    a.download = 'macromenu-backup.json'
-    a.click()
+    a.href = url; a.download = 'macromenu-backup.json'; a.click()
     URL.revokeObjectURL(url)
   }
 
   function handleImport() {
-    const input  = document.createElement('input')
-    input.type   = 'file'
-    input.accept = '.json'
+    const input = document.createElement('input')
+    input.type = 'file'; input.accept = '.json'
     input.onchange = () => {
       const file = input.files?.[0]
       if (!file) return
@@ -257,29 +393,25 @@ function MainApp({ activeProfile, installBanner, onSwitchProfile, onSaveProfileD
       reader.onload = e => {
         try {
           const backup = JSON.parse(e.target?.result as string)
-          if (!backup.recipes || !backup.profiles) {
-            alert('Invalid backup file.')
-            return
-          }
+          if (!backup.recipes || !backup.profiles) { alert('Invalid backup file.'); return }
           if (!confirm(`Restore ${backup.recipes.length} recipes and ${backup.profiles.length} profiles? This will overwrite current data.`)) return
           localStorage.setItem('macromenu_recipes',  JSON.stringify(backup.recipes))
           localStorage.setItem('macromenu_profiles', JSON.stringify(backup.profiles))
           window.location.reload()
-        } catch {
-          alert('Could not read the backup file.')
-        }
+        } catch { alert('Could not read the backup file.') }
       }
       reader.readAsText(file)
     }
     input.click()
   }
 
+  const isSolo = !groupCode
+
   return (
     <div className={styles.root}>
-      {/* Drag region only needed in Electron for the custom title bar */}
       {IS_ELECTRON && <div className={styles.dragRegion} style={{ WebkitAppRegion: 'drag' } as React.CSSProperties} />}
 
-      {/* Update banner — shown when a new Vercel deployment is detected */}
+      {/* Update banner */}
       {updateAvailable && (
         <div className={styles.updateBanner}>
           <span>⚡ A new version is available</span>
@@ -289,7 +421,6 @@ function MainApp({ activeProfile, installBanner, onSwitchProfile, onSaveProfileD
         </div>
       )}
 
-      {/* Install banner — rendered from root App so it shows on all screens */}
       {installBanner}
 
       <header className={styles.header}>
@@ -299,12 +430,25 @@ function MainApp({ activeProfile, installBanner, onSwitchProfile, onSaveProfileD
               <UtensilsCrossed size={20} className="text-white" />
             </div>
             <h1 className={styles.logoTitle}>MacroMenu</h1>
+            {/* Group code badge — visible to all group members for easy sharing */}
+            {groupCode && (
+              <span
+                className={styles.groupBadge}
+                title="Your group code — share this with friends"
+                onClick={() => navigator.clipboard.writeText(groupCode)}
+              >
+                {groupCode}
+              </span>
+            )}
           </div>
+
           <div className={styles.headerActions}>
             <button onClick={() => setEditRecipe(null)} className={styles.addBtn}>
               <Plus size={18} />
               Add Recipe
             </button>
+
+            {/* Profile avatar */}
             <button
               onClick={() => setShowProfile(true)}
               className={styles.profileAvatarBtn}
@@ -315,12 +459,14 @@ function MainApp({ activeProfile, installBanner, onSwitchProfile, onSaveProfileD
                 : <span className={styles.profileAvatarInitial}>{activeProfile?.name?.[0]?.toUpperCase() ?? '?'}</span>
               }
             </button>
-            {!IS_ELECTRON && (
+
+            {/* Backup / update buttons (web only, solo mode only) */}
+            {!IS_ELECTRON && isSolo && (
               <>
-                <button onClick={handleExport} className={styles.backupBtn} title="Save backup (download recipes + profiles as a file)">
+                <button onClick={handleExport} className={styles.backupBtn} title="Save backup">
                   <Download size={15} />
                 </button>
-                <button onClick={handleImport} className={styles.backupBtn} title="Restore from backup file">
+                <button onClick={handleImport} className={styles.backupBtn} title="Restore from backup">
                   <DatabaseBackup size={15} />
                 </button>
                 <button
@@ -334,12 +480,24 @@ function MainApp({ activeProfile, installBanner, onSwitchProfile, onSaveProfileD
                 </button>
               </>
             )}
+
+            {/* Switch profile */}
             <button onClick={onSwitchProfile} className={styles.switchProfileBtn} title="Switch profile">
               Switch
+            </button>
+
+            {/* Leave group / switch group */}
+            <button
+              onClick={onSwitchGroup}
+              className={styles.backupBtn}
+              title={groupCode ? 'Leave group' : 'Change mode'}
+            >
+              <LogOut size={15} />
             </button>
           </div>
         </div>
 
+        {/* Search */}
         <div className={styles.searchWrap}>
           <Search size={16} className={styles.searchIcon} />
           <input
@@ -350,6 +508,7 @@ function MainApp({ activeProfile, installBanner, onSwitchProfile, onSaveProfileD
           />
         </div>
 
+        {/* Category tabs + macro filters */}
         <div className={styles.filterRow}>
           <div className={styles.categoryTabs}>
             {CATEGORIES.map(cat => (

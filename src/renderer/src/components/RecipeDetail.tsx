@@ -43,6 +43,17 @@ export default function RecipeDetail({ recipe, onClose, onEdit }: Props) {
               <h2 className={styles.recipeName}>{recipe.name}</h2>
               <span className={styles.categoryTag}>{recipe.category}</span>
             </div>
+
+            {/* Creator info — only shown in group mode when the recipe has a creator */}
+            {recipe.creatorName && (
+              <div className={styles.creatorRow}>
+                {recipe.creatorAvatar
+                  ? <img src={recipe.creatorAvatar} alt={recipe.creatorName} className={styles.creatorImg} />
+                  : <div className={styles.creatorInitial}>{recipe.creatorName[0]?.toUpperCase()}</div>
+                }
+                <span className={styles.creatorLabel}>by {recipe.creatorName}</span>
+              </div>
+            )}
             {recipe.description && (
               <div className={styles.stepsWrap}>
                 <button

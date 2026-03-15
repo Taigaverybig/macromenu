@@ -57,6 +57,7 @@
     "wait-on": "^7.2.0"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.99.1",
     "@types/uuid": "^9.0.8",
     "cors": "^2.8.6",
     "electron-store": "^8.2.0",

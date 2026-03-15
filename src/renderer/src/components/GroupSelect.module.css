@@ -1,0 +1,249 @@
+/* ── Root overlay ───────────────────────────────────────────── */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: #141414;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+/* ── Logo (top-left) ────────────────────────────────────────── */
+.logo {
+  position: absolute;
+  top: 28px;
+  left: 32px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.logoIcon { font-size: 24px; }
+.logoText {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 22px;
+  color: #e50914;
+  letter-spacing: 2px;
+}
+
+/* ── Headings ────────────────────────────────────────────────── */
+.heading {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 42px;
+  color: #fff;
+  margin-bottom: 10px;
+  letter-spacing: 2px;
+  text-align: center;
+}
+
+.sub {
+  color: #9ca3af;
+  font-size: 0.95rem;
+  text-align: center;
+  margin-bottom: 48px;
+  max-width: 480px;
+}
+
+/* ── Three option cards ─────────────────────────────────────── */
+.cards {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 860px;
+}
+
+.optionCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 32px 24px;
+  width: 230px;
+  background: #1e1e1e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1.25rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+}
+.optionCard:hover {
+  background: #272727;
+  border-color: rgba(255, 255, 255, 0.2);
+  transform: translateY(-3px);
+}
+
+.optionIcon {
+  width: 64px;
+  height: 64px;
+  border-radius: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.optionTitle {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 1.3rem;
+  color: #fff;
+  letter-spacing: 0.05em;
+}
+
+.optionSub {
+  font-size: 0.8rem;
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+/* ── Form panel (create / join flows) ───────────────────────── */
+.formPanel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  max-width: 420px;
+  text-align: center;
+}
+
+.back {
+  align-self: flex-start;
+  background: transparent;
+  border: none;
+  color: #6b7280;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: color 0.15s;
+  padding: 0;
+}
+.back:hover { color: #fff; }
+
+.formTitle {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 2rem;
+  color: #fff;
+  letter-spacing: 0.05em;
+  margin: 0;
+}
+
+.formSub {
+  color: #9ca3af;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* ── Inputs ─────────────────────────────────────────────────── */
+.input {
+  width: 100%;
+  background: #1e1e1e;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0.75rem;
+  padding: 14px 18px;
+  color: #fff;
+  font-size: 1rem;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.input::placeholder { color: #4b5563; }
+.input:focus { border-color: rgba(255, 255, 255, 0.35); }
+
+/* Code input: large monospace */
+.codeInput {
+  text-align: center;
+  font-size: 2rem;
+  font-weight: 900;
+  letter-spacing: 0.4em;
+  font-family: 'Courier New', monospace;
+  padding: 16px;
+}
+
+/* ── Buttons ─────────────────────────────────────────────────── */
+.primaryBtn {
+  width: 100%;
+  padding: 14px;
+  background: #dc2626;
+  color: #fff;
+  font-weight: 700;
+  font-size: 1rem;
+  border: none;
+  border-radius: 0.75rem;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.primaryBtn:hover:not(:disabled) { background: #ef4444; }
+.primaryBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── Error message ───────────────────────────────────────────── */
+.error {
+  color: #f87171;
+  font-size: 0.8rem;
+  text-align: center;
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* ── Success badge ───────────────────────────────────────────── */
+.successBadge {
+  padding: 6px 18px;
+  background: rgba(34, 197, 94, 0.15);
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  border-radius: 9999px;
+  color: #4ade80;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* ── Code display box ────────────────────────────────────────── */
+.codeBox {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 28px;
+  background: #1e1e1e;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 1rem;
+  width: 100%;
+  justify-content: center;
+}
+
+.codeText {
+  font-size: 2.5rem;
+  font-weight: 900;
+  letter-spacing: 0.35em;
+  color: #fff;
+  font-family: 'Courier New', monospace;
+}
+
+.copyBtn {
+  background: transparent;
+  border: none;
+  color: #9ca3af;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 0.5rem;
+  display: flex;
+  align-items: center;
+  transition: color 0.15s, background 0.15s;
+}
+.copyBtn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+
+.codeHint {
+  font-size: 0.75rem;
+  color: #6b7280;
+  margin: 0;
+}
+
+/* ── Mobile ─────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  .logo { top: 16px; left: 16px; }
+  .heading { font-size: 30px; margin-top: 60px; }
+  .cards { gap: 14px; }
+  .optionCard { width: 100%; max-width: 320px; padding: 24px 18px; flex-direction: row; text-align: left; }
+  .optionIcon { width: 48px; height: 48px; flex-shrink: 0; }
+  .codeText { font-size: 1.75rem; letter-spacing: 0.25em; }
+}
