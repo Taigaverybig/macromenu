@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
-import { Recipe, Category, ProfileData } from './types'
+import { Recipe, Category, ProfileData, UserProfile } from './types'
 import { useRecipes } from './store/recipes'
 import { useUserProfiles } from './store/userProfiles'
 import { useGroupRecipes, useGroupProfiles, joinGroup, createGroup } from './store/groupStore'
@@ -10,9 +10,10 @@ import TrayBar from './components/TrayBar'
 import ProfileSelect from './components/ProfileSelect'
 import GroupSelect from './components/GroupSelect'
 import Profile from './components/Profile'
+import GroupMembers from './components/GroupMembers'
 import {
   Plus, Search, UtensilsCrossed, Heart, Download,
-  X, RefreshCw, DatabaseBackup, LogOut,
+  X, RefreshCw, DatabaseBackup, Users,
 } from 'lucide-react'
 import styles from './App.module.css'
 
@@ -188,10 +189,10 @@ function SoloApp({ installBanner, onSwitchGroup, onJoinGroup, onCreateGroup }: S
       {...recipeStore}
       activeProfile={activeProfile}
       installBanner={installBanner}
-      onSwitchProfile={() => setActiveProfileId(null)}
-      onSwitchGroup={onSwitchGroup}
       onJoinGroup={onJoinGroup}
       onCreateGroup={onCreateGroup}
+      allProfiles={profileStore.profiles}
+      activeProfileId={activeProfileId}
       onSaveProfileData={(data) =>
         activeProfileId && profileStore.saveProfileData(activeProfileId, data)
       }
@@ -258,10 +259,10 @@ function GroupApp({ groupId, installBanner, onSwitchGroup, onJoinGroup, onCreate
       {...recipeStore}
       activeProfile={activeProfile}
       installBanner={installBanner}
-      onSwitchProfile={() => setActiveProfileId(null)}
-      onSwitchGroup={onSwitchGroup}
       onJoinGroup={onJoinGroup}
       onCreateGroup={onCreateGroup}
+      allProfiles={profileStore.profiles}
+      activeProfileId={activeProfileId}
       onSaveProfileData={(data) =>
         activeProfileId && profileStore.saveProfileData(activeProfileId, data)
       }
@@ -284,29 +285,30 @@ interface MainAppProps {
   addRecipe: (data: Omit<Recipe, 'id' | 'createdAt'>) => void
   updateRecipe: (id: string, updates: Partial<Recipe>) => void
   deleteRecipe: (id: string) => void
-  activeProfile: ReturnType<typeof import('./store/userProfiles').useUserProfiles>['profiles'][0] | null
+  activeProfile: UserProfile | null
   installBanner: React.ReactNode
-  onSwitchProfile: () => void
-  onSwitchGroup: () => void
   onJoinGroup: (code: string) => Promise<string | null>
   onCreateGroup: (name: string) => Promise<{ code: string } | null>
   onSaveProfileData: (data: ProfileData) => void
   onToggleFavorite: (recipeId: string) => void
   favorites: string[]
-  groupCode?: string   // shown in header when in group mode
+  allProfiles: UserProfile[]       // all members in the group (or just this user in solo)
+  activeProfileId: string | null   // used to mark "You" in the members modal
+  groupCode?: string               // shown in header when in group mode
 }
 
 function MainApp({
   recipes, addRecipe, updateRecipe, deleteRecipe,
   activeProfile, installBanner,
-  onSwitchProfile, onSwitchGroup, onJoinGroup, onCreateGroup, onSaveProfileData, onToggleFavorite,
-  favorites, groupCode,
+  onJoinGroup, onCreateGroup, onSaveProfileData, onToggleFavorite,
+  favorites, allProfiles, activeProfileId, groupCode,
 }: MainAppProps) {
   const [search,            setSearch]            = useState('')
   const [activeCategory,    setActiveCategory]    = useState<Category>('All')
   const [macroFilters,      setMacroFilters]      = useState<Set<MacroFilter>>(new Set())
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false)
   const [showProfile,       setShowProfile]       = useState(false)
+  const [showMembers,       setShowMembers]       = useState(false)
   const [viewRecipe,        setViewRecipe]        = useState<Recipe | null>(null)
   const [editRecipe,        setEditRecipe]        = useState<Recipe | null | undefined>(undefined)
   const [tray,              setTray]              = useState<Record<string, number>>({})
@@ -502,19 +504,16 @@ function MainApp({
               </>
             )}
 
-            {/* Switch profile */}
-            <button onClick={onSwitchProfile} className={styles.switchProfileBtn} title="Switch profile">
-              Switch
-            </button>
-
-            {/* Leave group / switch group */}
-            <button
-              onClick={onSwitchGroup}
-              className={styles.backupBtn}
-              title={groupCode ? 'Leave group' : 'Change mode'}
-            >
-              <LogOut size={15} />
-            </button>
+            {/* View group members (only in group mode) */}
+            {groupCode && (
+              <button
+                onClick={() => setShowMembers(true)}
+                className={styles.backupBtn}
+                title="View group members"
+              >
+                <Users size={15} />
+              </button>
+            )}
           </div>
         </div>
 
@@ -633,6 +632,14 @@ function MainApp({
           currentGroupCode={groupCode}
           onJoinGroup={onJoinGroup}
           onCreateGroup={onCreateGroup}
+        />
+      )}
+
+      {showMembers && (
+        <GroupMembers
+          profiles={allProfiles}
+          activeProfileId={activeProfileId}
+          onClose={() => setShowMembers(false)}
         />
       )}
 
