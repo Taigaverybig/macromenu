@@ -22,7 +22,7 @@ const API_BASE       = import.meta.env.DEV ? 'http://localhost:3030' : ''
 const WEB_KEY        = import.meta.env.VITE_SPOONACULAR_KEY || ''
 const SPOONACULAR_BASE = 'https://api.spoonacular.com/recipes'
 
-const CACHE_KEY  = 'macromenu_recommended_v2'
+const CACHE_KEY  = 'macromenu_recommended_v3'
 const CACHE_TTL  = 24 * 60 * 60 * 1000   // 24 hours in ms
 
 // ── Spoonacular types (only the fields we use) ────────────────────────────────
@@ -135,6 +135,7 @@ async function fetchPage(
     number:               '10',
     addRecipeInformation: 'true',
     addRecipeNutrition:   'true',
+    fillIngredients:      'true',   // ensures extendedIngredients is populated for every result
     instructionsRequired: 'true',   // only return recipes that have step-by-step instructions
     ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])),
   })
