@@ -1,16 +1,22 @@
 import React, { useState } from 'react'
 import { Recipe } from '../types'
-import { X, Flame, Pencil, ChevronDown, UtensilsCrossed } from 'lucide-react'
+import { X, Flame, Pencil, ChevronDown, UtensilsCrossed, Bookmark } from 'lucide-react'
 import MacroBadge from './MacroBadge'
+import { Saver } from '../store/savedRecipes'
 import styles from './RecipeDetail.module.css'
 
 interface Props {
   recipe: Recipe
   onClose: () => void
   onEdit: (recipe: Recipe) => void
+  isSaved?: boolean
+  onSave?: () => void
+  onUnsave?: () => void
+  savers?: Saver[]
+  recipeSource?: string
 }
 
-export default function RecipeDetail({ recipe, onClose, onEdit }: Props) {
+export default function RecipeDetail({ recipe, onClose, onEdit, isSaved, onSave, onUnsave, savers, recipeSource }: Props) {
   const [stepsOpen,     setStepsOpen]     = useState(false)
   const isRecommended = recipe.creatorId === '__recommended__'
   const totalWeight   = recipe.ingredients.reduce((sum, i) => sum + i.amount, 0)
@@ -62,6 +68,38 @@ export default function RecipeDetail({ recipe, onClose, onEdit }: Props) {
                 <span className={styles.creatorLabel}>by {recipe.creatorName}</span>
               </div>
             ) : null}
+            {/* Save banner — shown for recommended/saved recipes */}
+            {(isRecommended || recipeSource === 'saved') && onSave && (
+              <div className={styles.saveBanner}>
+                <div className={styles.saversList}>
+                  {savers && savers.length > 0 ? (
+                    <>
+                      {savers.slice(0, 5).map(s => (
+                        <div key={s.id} className={styles.saverChip} title={s.name}>
+                          {s.avatar
+                            ? <img src={s.avatar} alt={s.name} className={styles.saverChipImg} />
+                            : <span className={styles.saverChipInitial}>{s.name[0]?.toUpperCase()}</span>
+                          }
+                          <span className={styles.saverChipName}>{s.name}</span>
+                        </div>
+                      ))}
+                      {savers.length > 5 && (
+                        <span className={styles.saverMore}>+{savers.length - 5} more</span>
+                      )}
+                    </>
+                  ) : (
+                    <span className={styles.saverNone}>No one has saved this yet</span>
+                  )}
+                </div>
+                <button
+                  onClick={isSaved ? onUnsave : onSave}
+                  className={isSaved ? styles.savedBtn : styles.saveBtn}
+                >
+                  <Bookmark size={14} />
+                  {isSaved ? 'Saved' : 'Save recipe'}
+                </button>
+              </div>
+            )}
             {recipe.description && (
               <div className={styles.stepsWrap}>
                 <button

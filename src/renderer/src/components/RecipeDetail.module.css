@@ -303,6 +303,101 @@
   text-align: right;
 }
 
+/* ── Save banner ────────────────────────────────────────────── */
+.saveBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background: rgba(13, 148, 136, 0.08);
+  border: 1px solid rgba(13, 148, 136, 0.25);
+  border-radius: 0.75rem;
+  padding: 10px 14px;
+  margin-top: 8px;
+}
+
+.saversList {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.saverChip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255,255,255,0.06);
+  border-radius: 9999px;
+  padding: 2px 8px 2px 3px;
+}
+
+.saverChipImg {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.saverChipInitial {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #374151;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 700;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.saverChipName {
+  font-size: 0.75rem;
+  color: #d1d5db;
+  white-space: nowrap;
+}
+
+.saverMore {
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+.saverNone {
+  font-size: 0.75rem;
+  color: #6b7280;
+  font-style: italic;
+}
+
+.saveBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  background: rgba(13, 148, 136, 0.8);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: 9999px;
+  border: none;
+  cursor: pointer;
+  transition: background 0.15s;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.saveBtn:hover { background: #0d9488; }
+
+.savedBtn {
+  composes: saveBtn;
+  background: rgba(13, 148, 136, 0.2);
+  color: #2dd4bf;
+  border: 1px solid rgba(13, 148, 136, 0.4);
+}
+.savedBtn:hover { background: rgba(220, 38, 38, 0.6); color: #fff; }
+
 /* ── Mobile ─────────────────────────────────────────────────── */
 @media (max-width: 640px) {
   .overlay { padding: 0; align-items: flex-end; }

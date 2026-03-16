@@ -22,8 +22,8 @@ const API_BASE       = import.meta.env.DEV ? 'http://localhost:3030' : ''
 const WEB_KEY        = import.meta.env.VITE_SPOONACULAR_KEY || ''
 const SPOONACULAR_BASE = 'https://api.spoonacular.com/recipes'
 
-const CACHE_KEY  = 'macromenu_recommended_v3'
-const CACHE_TTL  = 24 * 60 * 60 * 1000   // 24 hours in ms
+const CACHE_KEY  = 'macromenu_recommended_v4'
+const CACHE_TTL  = 7 * 24 * 60 * 60 * 1000   // 7 days in ms
 
 // ── Spoonacular types (only the fields we use) ────────────────────────────────
 

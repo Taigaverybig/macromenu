@@ -3,6 +3,7 @@ import { Recipe, Category, ProfileData, UserProfile } from './types'
 import { useRecipes } from './store/recipes'
 import { useMyProfile } from './store/myProfile'
 import { useRecommendedRecipes } from './store/recommendedRecipes'
+import { useSavedRecipes, SavedStore } from './store/savedRecipes'
 import { useGroupRecipes, useGroupProfiles, joinGroup, createGroup, upsertProfileToGroup } from './store/groupStore'
 import { supabase } from './store/supabase'
 import MenuCard from './components/MenuCard'
@@ -15,7 +16,7 @@ import Profile from './components/Profile'
 import GroupMembers from './components/GroupMembers'
 import Settings from './components/Settings'
 import {
-  Plus, Search, UtensilsCrossed, Heart, X, Settings as SettingsIcon, SlidersHorizontal, Sparkles,
+  Plus, Search, UtensilsCrossed, Heart, X, Settings as SettingsIcon, SlidersHorizontal, Sparkles, Bookmark,
 } from 'lucide-react'
 import styles from './App.module.css'
 
@@ -223,6 +224,7 @@ interface SoloAppProps {
 
 function SoloApp({ authUserId, installBanner, onSwitchGroup, onJoinGroup, onCreateGroup, onSignOut }: SoloAppProps) {
   const myProfile   = useMyProfile(authUserId)
+  const savedStore  = useSavedRecipes(myProfile.profile ?? null, undefined)
   const recipeStore = useRecipes()
 
   // First run — no profile yet
@@ -244,6 +246,7 @@ function SoloApp({ authUserId, installBanner, onSwitchGroup, onJoinGroup, onCrea
       onCreateGroup={onCreateGroup}
       onLeaveGroup={onSwitchGroup}
       onSignOut={onSignOut}
+      savedStore={savedStore}
       allProfiles={[myProfile.profile]}
       activeProfileId={myProfile.profile.id}
       onSaveProfileData={myProfile.saveProfileData}
@@ -270,6 +273,7 @@ interface GroupAppProps {
 
 function GroupApp({ authUserId, groupId, installBanner, onSwitchGroup, onJoinGroup, onCreateGroup, onSignOut }: GroupAppProps) {
   const myProfile    = useMyProfile(authUserId)
+  const savedStore   = useSavedRecipes(myProfile.profile ?? null, groupId)
   const memberStore  = useGroupProfiles(groupId)   // all group members (for View Members)
   const groupCode    = localStorage.getItem('macromenu_group_code') ?? ''
 
@@ -304,6 +308,7 @@ function GroupApp({ authUserId, groupId, installBanner, onSwitchGroup, onJoinGro
       onCreateGroup={onCreateGroup}
       onLeaveGroup={onSwitchGroup}
       onSignOut={onSignOut}
+      savedStore={savedStore}
       allProfiles={memberStore.profiles}
       activeProfileId={myProfile.profile.id}
       onSaveProfileData={(data) => {
@@ -337,6 +342,7 @@ interface MainAppProps {
   onCreateGroup: (name: string) => Promise<{ code: string } | null>
   onLeaveGroup: () => void
   onSignOut: () => void
+  savedStore: SavedStore
   onSaveProfileData: (data: ProfileData) => void
   onUpdateIdentity: (name: string, avatar: string | null) => void
   onToggleFavorite: (recipeId: string) => void
@@ -346,10 +352,13 @@ interface MainAppProps {
   groupCode?: string               // shown in header when in group mode
 }
 
+type RecipeSource = 'my' | 'recommended' | 'saved'
+
 function MainApp({
   recipes, addRecipe, updateRecipe, deleteRecipe,
   activeProfile, installBanner,
   onJoinGroup, onCreateGroup, onLeaveGroup, onSignOut,
+  savedStore,
   onSaveProfileData, onUpdateIdentity, onToggleFavorite,
   favorites, allProfiles, activeProfileId, groupCode,
 }: MainAppProps) {
@@ -360,14 +369,17 @@ function MainApp({
   const [showProfile,       setShowProfile]       = useState(false)
   const [showMembers,       setShowMembers]       = useState(false)
   const [showSettings,      setShowSettings]      = useState(false)
-  const [showFilters,       setShowFilters]       = useState(false)
-  const [showRecommended,   setShowRecommended]   = useState(false)
+  const [showFilters,   setShowFilters]   = useState(false)
+  const [recipeSource,  setRecipeSource]  = useState<RecipeSource>('my')
 
-  // Recommended recipes (Spoonacular, cached 24 h)
+  // Recommended recipes (Spoonacular, cached 7 days)
   const recommended = useRecommendedRecipes()
 
-  // Use recommended pool when the toggle is on; otherwise show the user's own recipes
-  const recipePool = showRecommended ? recommended.recipes : recipes
+  // Pick recipe pool based on the active source
+  const recipePool =
+    recipeSource === 'recommended' ? recommended.recipes :
+    recipeSource === 'saved'       ? savedStore.savedRecipes :
+    recipes
   const [viewRecipe,        setViewRecipe]        = useState<Recipe | null>(null)
   const [editRecipe,        setEditRecipe]        = useState<Recipe | null | undefined>(undefined)
   const [tray,              setTray]              = useState<Record<string, number>>({})
@@ -444,9 +456,10 @@ function MainApp({
   }
 
   function handleDelete(id: string) {
-    if (confirm('Delete this recipe?')) {
-      deleteRecipe(id)
-      removeFromTray(id)
+    if (recipeSource === 'saved') {
+      if (confirm('Remove from your saved recipes?')) savedStore.unsaveRecipe(id)
+    } else {
+      if (confirm('Delete this recipe?')) { deleteRecipe(id); removeFromTray(id) }
     }
   }
 
@@ -560,7 +573,7 @@ function MainApp({
             (activeCategory !== 'All' ? 1 : 0) +
             macroFilters.size +
             (showFavoritesOnly ? 1 : 0) +
-            (showRecommended ? 1 : 0)
+            (recipeSource !== 'my' ? 1 : 0)
           return (
             <div className={styles.filterBar}>
               <button
@@ -593,10 +606,16 @@ function MainApp({
                   </button>
                 </span>
               ))}
-              {showRecommended && (
+              {recipeSource === 'recommended' && (
                 <span className={styles.activeChip}>
                   Recommended
-                  <button onClick={() => setShowRecommended(false)}><X size={10} /></button>
+                  <button onClick={() => setRecipeSource('my')}><X size={10} /></button>
+                </span>
+              )}
+              {recipeSource === 'saved' && (
+                <span className={styles.activeChip}>
+                  Saved
+                  <button onClick={() => setRecipeSource('my')}><X size={10} /></button>
                 </span>
               )}
             </div>
@@ -616,25 +635,31 @@ function MainApp({
               </button>
             </div>
 
-            {/* Recommended toggle */}
+            {/* Source selector */}
             <div className={styles.filterSection}>
               <p className={styles.filterSectionLabel}>Source</p>
               <div className={styles.filterChips}>
                 <button
-                  className={[styles.filterChip, !showRecommended ? styles.filterChipActive : ''].filter(Boolean).join(' ')}
-                  onClick={() => setShowRecommended(false)}
+                  className={[styles.filterChip, recipeSource === 'my' ? styles.filterChipActive : ''].filter(Boolean).join(' ')}
+                  onClick={() => setRecipeSource('my')}
                 >
                   My Recipes
                 </button>
                 <button
-                  className={[styles.filterChip, showRecommended ? styles.filterChipRecommended : ''].filter(Boolean).join(' ')}
-                  onClick={() => setShowRecommended(true)}
+                  className={[styles.filterChip, recipeSource === 'recommended' ? styles.filterChipRecommended : ''].filter(Boolean).join(' ')}
+                  onClick={() => setRecipeSource('recommended')}
                 >
                   <Sparkles size={12} /> Recommended
-                  {recommended.loading && <span style={{ fontSize: '0.7rem', opacity: 0.7 }}> Loading…</span>}
+                  {recommended.loading && <span style={{ fontSize: '0.7rem', opacity: 0.7 }}> …</span>}
+                </button>
+                <button
+                  className={[styles.filterChip, recipeSource === 'saved' ? styles.filterChipSaved : ''].filter(Boolean).join(' ')}
+                  onClick={() => setRecipeSource('saved')}
+                >
+                  <Bookmark size={12} /> Saved
                 </button>
               </div>
-              {recommended.error && (
+              {recommended.error && recipeSource === 'recommended' && (
                 <p style={{ fontSize: '0.75rem', color: '#f87171', margin: '0.25rem 0 0' }}>
                   {recommended.error}
                 </p>
@@ -698,7 +723,7 @@ function MainApp({
                 setActiveCategory('All')
                 setMacroFilters(new Set())
                 setShowFavoritesOnly(false)
-                setShowRecommended(false)
+                setRecipeSource('my')
                 setShowFilters(false)
               }}
             >
@@ -742,6 +767,11 @@ function MainApp({
                 trayCount={tray[recipe.id] ?? 0}
                 isFavorite={favorites.includes(recipe.id)}
                 onToggleFavorite={() => onToggleFavorite(recipe.id)}
+                isSaved={savedStore.isSaved(recipe.id)}
+                onSave={() => savedStore.saveRecipe(recipe)}
+                onUnsave={() => savedStore.unsaveRecipe(recipe.id)}
+                savers={savedStore.saversMap.get(recipe.id)}
+                recipeSource={recipeSource}
               />
             ))}
           </div>
@@ -755,6 +785,11 @@ function MainApp({
           recipe={viewRecipe}
           onClose={() => setViewRecipe(null)}
           onEdit={r => { setViewRecipe(null); setEditRecipe(r) }}
+          isSaved={savedStore.isSaved(viewRecipe.id)}
+          onSave={() => savedStore.saveRecipe(viewRecipe)}
+          onUnsave={() => savedStore.unsaveRecipe(viewRecipe.id)}
+          savers={savedStore.saversMap.get(viewRecipe.id)}
+          recipeSource={recipeSource}
         />
       )}
 

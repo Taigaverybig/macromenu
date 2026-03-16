@@ -1,0 +1,75 @@
+/* ── Splash page ─────────────────────────────────────────────────────────── */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #0d0d1a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.splashFade {
+  animation: fadeOut 0.35s ease forwards;
+}
+
+@keyframes fadeOut {
+  to { opacity: 0; }
+}
+
+/* ── Centre stack: text above icon ──────────────────────────────────────── */
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+/* ── App icon ────────────────────────────────────────────────────────────── */
+.icon {
+  width: 80px;
+  height: 80px;
+  background: #e53e3e;
+  border-radius: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  animation: iconPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  opacity: 0;
+}
+
+@keyframes iconPop {
+  0%   { opacity: 0; transform: scale(0.4) rotate(-8deg); }
+  70%  { opacity: 1; transform: scale(1.1) rotate(2deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+/* ── Phrase row ──────────────────────────────────────────────────────────── */
+.phrase {
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.space {
+  display: inline-block;
+  width: 0.45em;
+}
+
+/* Each letter waves in from below with a bounce */
+.letter {
+  display: inline-block;
+  font-family: 'Bebas Neue', 'Impact', sans-serif;
+  font-size: 2.6rem;
+  letter-spacing: 0.04em;
+  color: #fff;
+  opacity: 0;
+  animation: letterWave 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes letterWave {
+  0%   { opacity: 0; transform: translateY(28px) scale(0.7); }
+  60%  { opacity: 1; transform: translateY(-6px) scale(1.05); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}

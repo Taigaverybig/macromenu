@@ -1,6 +1,7 @@
 import React from 'react'
 import { Recipe } from '../types'
-import { Pencil, Trash2, Flame, Plus, Minus, Heart, UtensilsCrossed } from 'lucide-react'
+import { Saver } from '../store/savedRecipes'
+import { Pencil, Trash2, Flame, Plus, Minus, Heart, UtensilsCrossed, Bookmark } from 'lucide-react'
 import styles from './MenuCard.module.css'
 
 interface Props {
@@ -13,6 +14,11 @@ interface Props {
   trayCount: number
   isFavorite?: boolean
   onToggleFavorite?: () => void
+  isSaved?: boolean
+  onSave?: () => void
+  onUnsave?: () => void
+  savers?: Saver[]
+  recipeSource?: string
 }
 
 function dominantMacro(r: Recipe) {
@@ -39,7 +45,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   Drink:     'bg-cyan-600',
 }
 
-export default function MenuCard({ recipe, onView, onEdit, onDelete, onAdd, onRemoveOne, trayCount, isFavorite, onToggleFavorite }: Props) {
+export default function MenuCard({ recipe, onView, onEdit, onDelete, onAdd, onRemoveOne, trayCount, isFavorite, onToggleFavorite, isSaved, onSave, onUnsave, savers, recipeSource }: Props) {
   const inTray        = trayCount > 0
   const cardClass     = inTray ? styles.cardInTray : styles.card
   const macro         = dominantMacro(recipe)
@@ -59,8 +65,20 @@ export default function MenuCard({ recipe, onView, onEdit, onDelete, onAdd, onRe
         <span className={`${styles.categoryBadge} ${CATEGORY_COLORS[recipe.category] ?? 'bg-gray-600'}`}>
           {recipe.category}
         </span>
-        {/* Recommended badge — app logo for MacroMenu-curated recipes */}
-        {isRecommended ? (
+        {/* Savers stack — shown in saved view (multiple overlapping avatars) */}
+        {recipeSource === 'saved' && savers && savers.length > 0 ? (
+          <div className={styles.saversStack}>
+            {savers.slice(0, 3).map((s, i) => (
+              <div key={s.id} className={styles.saverAvatar} style={{ right: `${6 + i * 18}px` }} title={s.name}>
+                {s.avatar
+                  ? <img src={s.avatar} alt={s.name} className={styles.creatorAvatarImg} />
+                  : <span className={styles.creatorAvatarInitial}>{s.name[0]?.toUpperCase()}</span>
+                }
+              </div>
+            ))}
+          </div>
+        ) : isRecommended ? (
+          /* App logo badge for MacroMenu-curated recipes */
           <div className={styles.appBadge} title="MacroMenu Recommended">
             <UtensilsCrossed size={12} />
           </div>
@@ -91,6 +109,15 @@ export default function MenuCard({ recipe, onView, onEdit, onDelete, onAdd, onRe
                 title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
               >
                 <Heart size={12} />
+              </button>
+            )}
+            {(isRecommended || recipeSource === 'saved') && onSave && (
+              <button
+                onClick={e => { e.stopPropagation(); isSaved ? onUnsave?.() : onSave?.() }}
+                className={isSaved ? styles.saveBtnActive : styles.saveBtn}
+                title={isSaved ? 'Remove from saved' : 'Save recipe'}
+              >
+                <Bookmark size={12} />
               </button>
             )}
             {/* Recommended recipes cannot be edited or deleted */}
