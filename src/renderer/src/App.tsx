@@ -453,16 +453,6 @@ function MainApp({
               <UtensilsCrossed size={20} className="text-white" />
             </div>
             <h1 className={styles.logoTitle}>MacroMenu</h1>
-            {/* Group code badge — visible to all group members for easy sharing */}
-            {groupCode && (
-              <span
-                className={styles.groupBadge}
-                title="Your group code — share this with friends"
-                onClick={() => navigator.clipboard.writeText(groupCode)}
-              >
-                {groupCode}
-              </span>
-            )}
           </div>
 
           <div className={styles.headerActions}>

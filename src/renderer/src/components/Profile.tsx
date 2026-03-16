@@ -248,8 +248,15 @@ export default function Profile({ initial, onSave, onClose, currentGroupCode, on
               {/* Show current code if already in a group */}
               {currentGroupCode && (
                 <div className={styles.groupInfo}>
-                  <span className={styles.groupInfoLabel}>Current group code</span>
-                  <span className={styles.groupInfoCode}>{currentGroupCode}</span>
+                  <span className={styles.groupInfoLabel}>Your group code — tap to copy</span>
+                  <span
+                    className={styles.groupInfoCode}
+                    title="Tap to copy"
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => navigator.clipboard.writeText(currentGroupCode)}
+                  >
+                    {currentGroupCode}
+                  </span>
                 </div>
               )}
 
