@@ -11,9 +11,9 @@ import ProfileSelect from './components/ProfileSelect'
 import GroupSelect from './components/GroupSelect'
 import Profile from './components/Profile'
 import GroupMembers from './components/GroupMembers'
+import Settings from './components/Settings'
 import {
-  Plus, Search, UtensilsCrossed, Heart, Download,
-  X, RefreshCw, DatabaseBackup, Users,
+  Plus, Search, UtensilsCrossed, Heart, X, Settings as SettingsIcon,
 } from 'lucide-react'
 import styles from './App.module.css'
 
@@ -191,6 +191,7 @@ function SoloApp({ installBanner, onSwitchGroup, onJoinGroup, onCreateGroup }: S
       installBanner={installBanner}
       onJoinGroup={onJoinGroup}
       onCreateGroup={onCreateGroup}
+      onLeaveGroup={onSwitchGroup}
       allProfiles={profileStore.profiles}
       activeProfileId={activeProfileId}
       onSaveProfileData={(data) =>
@@ -261,6 +262,7 @@ function GroupApp({ groupId, installBanner, onSwitchGroup, onJoinGroup, onCreate
       installBanner={installBanner}
       onJoinGroup={onJoinGroup}
       onCreateGroup={onCreateGroup}
+      onLeaveGroup={onSwitchGroup}
       allProfiles={profileStore.profiles}
       activeProfileId={activeProfileId}
       onSaveProfileData={(data) =>
@@ -289,6 +291,7 @@ interface MainAppProps {
   installBanner: React.ReactNode
   onJoinGroup: (code: string) => Promise<string | null>
   onCreateGroup: (name: string) => Promise<{ code: string } | null>
+  onLeaveGroup: () => void
   onSaveProfileData: (data: ProfileData) => void
   onToggleFavorite: (recipeId: string) => void
   favorites: string[]
@@ -300,7 +303,7 @@ interface MainAppProps {
 function MainApp({
   recipes, addRecipe, updateRecipe, deleteRecipe,
   activeProfile, installBanner,
-  onJoinGroup, onCreateGroup, onSaveProfileData, onToggleFavorite,
+  onJoinGroup, onCreateGroup, onLeaveGroup, onSaveProfileData, onToggleFavorite,
   favorites, allProfiles, activeProfileId, groupCode,
 }: MainAppProps) {
   const [search,            setSearch]            = useState('')
@@ -309,6 +312,7 @@ function MainApp({
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false)
   const [showProfile,       setShowProfile]       = useState(false)
   const [showMembers,       setShowMembers]       = useState(false)
+  const [showSettings,      setShowSettings]      = useState(false)
   const [viewRecipe,        setViewRecipe]        = useState<Recipe | null>(null)
   const [editRecipe,        setEditRecipe]        = useState<Recipe | null | undefined>(undefined)
   const [tray,              setTray]              = useState<Record<string, number>>({})
@@ -473,37 +477,14 @@ function MainApp({
               }
             </button>
 
-            {/* Backup / update buttons (web only, solo mode only) */}
-            {!IS_ELECTRON && isSolo && (
-              <>
-                <button onClick={handleExport} className={styles.backupBtn} title="Save backup">
-                  <Download size={15} />
-                </button>
-                <button onClick={handleImport} className={styles.backupBtn} title="Restore from backup">
-                  <DatabaseBackup size={15} />
-                </button>
-                <button
-                  onClick={handleCheckUpdate}
-                  className={styles.backupBtn}
-                  title="Check for app update"
-                  disabled={checking}
-                  style={checking ? { opacity: 0.5 } : undefined}
-                >
-                  <RefreshCw size={15} className={checking ? styles.spinning : undefined} />
-                </button>
-              </>
-            )}
-
-            {/* View group members (only in group mode) */}
-            {groupCode && (
-              <button
-                onClick={() => setShowMembers(true)}
-                className={styles.backupBtn}
-                title="View group members"
-              >
-                <Users size={15} />
-              </button>
-            )}
+            {/* Settings — houses backup, update, group actions */}
+            <button
+              onClick={() => setShowSettings(true)}
+              className={styles.backupBtn}
+              title="Settings"
+            >
+              <SettingsIcon size={15} />
+            </button>
           </div>
         </div>
 
@@ -630,6 +611,19 @@ function MainApp({
           profiles={allProfiles}
           activeProfileId={activeProfileId}
           onClose={() => setShowMembers(false)}
+        />
+      )}
+
+      {showSettings && (
+        <Settings
+          groupCode={groupCode}
+          checking={checking}
+          onExport={handleExport}
+          onImport={handleImport}
+          onCheckUpdate={handleCheckUpdate}
+          onLeaveGroup={onLeaveGroup}
+          onViewMembers={() => setShowMembers(true)}
+          onClose={() => setShowSettings(false)}
         />
       )}
 
