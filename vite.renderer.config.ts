@@ -5,6 +5,7 @@ import path from 'path'
 export default defineConfig({
   plugins: [react()],
   root: 'src/renderer',
+  envDir: __dirname,   // load .env from project root (not from src/renderer)
   base: './',
   build: {
     outDir: '../../dist/renderer',

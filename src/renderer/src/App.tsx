@@ -227,6 +227,11 @@ function SoloApp({ authUserId, installBanner, onSwitchGroup, onJoinGroup, onCrea
   const savedStore  = useSavedRecipes(myProfile.profile ?? null, undefined)
   const recipeStore = useRecipes()
 
+  // Wait while fetching profile from Supabase (returning user on a new device)
+  if (myProfile.profileLoading) {
+    return <div className={styles.splash}><div className={styles.splashIcon}><UtensilsCrossed size={32} /></div></div>
+  }
+
   // First run — no profile yet
   if (!myProfile.profile) {
     return (
@@ -288,6 +293,11 @@ function GroupApp({ authUserId, groupId, installBanner, onSwitchGroup, onJoinGro
   useEffect(() => {
     if (myProfile.profile) upsertProfileToGroup(groupId, myProfile.profile)
   }, [groupId, myProfile.profile?.id])
+
+  // Wait while fetching profile from Supabase (returning user on a new device)
+  if (myProfile.profileLoading) {
+    return <div className={styles.splash}><div className={styles.splashIcon}><UtensilsCrossed size={32} /></div></div>
+  }
 
   // First run — no profile yet
   if (!myProfile.profile) {
