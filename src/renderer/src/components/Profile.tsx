@@ -314,26 +314,28 @@ export default function Profile({ initial, profileName, profileAvatar, onSave, o
                 </div>
               )}
 
-              {/* Tab toggle: Join / Create */}
-              <div className={styles.groupTabs}>
-                <button
-                  type="button"
-                  className={groupTab === 'join' ? styles.groupTabActive : styles.groupTab}
-                  onClick={() => { setGroupTab('join'); setGroupError(''); setGroupSuccess(false) }}
-                >
-                  Join a Group
-                </button>
-                <button
-                  type="button"
-                  className={groupTab === 'create' ? styles.groupTabActive : styles.groupTab}
-                  onClick={() => { setGroupTab('create'); setGroupError(''); setGroupSuccess(false) }}
-                >
-                  Create a Group
-                </button>
-              </div>
+              {/* Tab toggle: only show Join/Create when NOT already in a group */}
+              {!currentGroupCode && (
+                <div className={styles.groupTabs}>
+                  <button
+                    type="button"
+                    className={groupTab === 'join' ? styles.groupTabActive : styles.groupTab}
+                    onClick={() => { setGroupTab('join'); setGroupError(''); setGroupSuccess(false) }}
+                  >
+                    Join a Group
+                  </button>
+                  <button
+                    type="button"
+                    className={groupTab === 'create' ? styles.groupTabActive : styles.groupTab}
+                    onClick={() => { setGroupTab('create'); setGroupError(''); setGroupSuccess(false) }}
+                  >
+                    Create a Group
+                  </button>
+                </div>
+              )}
 
-              {/* Join tab */}
-              {groupTab === 'join' && (
+              {/* Join/Create tabs — hidden when already in a group */}
+              {groupTab === 'join' && !currentGroupCode && (
                 groupSuccess ? (
                   <p className={styles.groupSuccessMsg}>✓ Joined! Reloading…</p>
                 ) : (
@@ -362,7 +364,7 @@ export default function Profile({ initial, profileName, profileAvatar, onSave, o
               )}
 
               {/* Create tab */}
-              {groupTab === 'create' && (
+              {groupTab === 'create' && !currentGroupCode && (
                 groupSuccess ? (
                   <div className={styles.groupCreated}>
                     <p className={styles.groupSuccessMsg}>✓ Group created!</p>
