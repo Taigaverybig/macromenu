@@ -335,6 +335,7 @@
 
 .statLabel { font-size: 0.75rem; color: #6b7280; }
 .statValue { font-size: 0.8rem; color: #d1d5db; font-weight: 600; }
+.statDivider { height: 1px; background: rgba(255,255,255,0.08); margin: 4px 0; }
 
 /* ── Group section ──────────────────────────────────────────── */
 .groupInfo {

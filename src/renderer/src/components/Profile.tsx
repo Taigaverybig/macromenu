@@ -45,36 +45,68 @@ interface Targets {
   bmr: number; tdee: number; dailyCalories: number
   protein: number; fat: number; carbs: number
   surplusPerDay: number; weeklyChange: number
+  currentLBM: number; goalLBM: number; leanChange: number; fatChange: number
 }
 
+function round1(n: number) { return Math.round(n * 10) / 10 }
+
 function calc(p: ProfileData): Targets {
+  // Mifflin-St Jeor BMR based on current stats
   const bmr = p.gender === 'M'
     ? 10 * p.weight + 6.25 * p.height - 5 * p.age + 5
     : 10 * p.weight + 6.25 * p.height - 5 * p.age - 161
   const tdee = bmr * ACTIVITY_MULTIPLIERS[p.activityLevel]
   const days = p.timeframe * 30.44
-  const surplusPerDay = ((p.goalWeight - p.weight) * 7700) / days
-  const dailyCalories = tdee + surplusPerDay
-  const leanMass = p.weight * (1 - p.bodyFat / 100)
-  const protein = Math.round(leanMass * 2.2)
-  const fat = Math.round((dailyCalories * 0.25) / 9)
-  const carbs = Math.max(0, Math.round((dailyCalories - protein * 4 - fat * 9) / 4))
-  const weeklyChange = Math.round(((p.goalWeight - p.weight) / (p.timeframe * 4.33)) * 100) / 100
+
+  // Current and goal body composition
+  const currentLBM = p.weight * (1 - p.bodyFat / 100)
+  const currentFat = p.weight * (p.bodyFat / 100)
+  const goalLBM    = p.goalWeight * (1 - p.goalBodyFat / 100)
+  const goalFat    = p.goalWeight * (p.goalBodyFat / 100)
+
+  // Energy cost of composition change:
+  //   Fat tissue  ≈ 7 700 kcal / kg
+  //   Lean tissue ≈ 2 500 kcal / kg (muscle is mostly water; ~25% protein by energy)
+  const leanChange    = goalLBM - currentLBM
+  const fatChange     = goalFat - currentFat
+  const totalCals     = fatChange * 7700 + leanChange * 2500
+  const surplusPerDay = totalCals / days
+
+  // Apply a minimum safe calorie floor of 1 200 kcal
+  const dailyCalories = Math.max(1200, tdee + surplusPerDay)
+
+  // Protein: 2.2 g per kg of whichever lean mass is higher (current or goal)
+  const targetLBM = Math.max(currentLBM, goalLBM)
+  const protein   = Math.round(targetLBM * 2.2)
+  const fat       = Math.round((dailyCalories * 0.25) / 9)
+  const carbs     = Math.max(0, Math.round((dailyCalories - protein * 4 - fat * 9) / 4))
+
+  const weeklyChange = round1((p.goalWeight - p.weight) / (p.timeframe * 4.33))
+
   return {
     bmr: Math.round(bmr), tdee: Math.round(tdee),
     dailyCalories: Math.round(dailyCalories),
     protein, fat, carbs,
     surplusPerDay: Math.round(surplusPerDay),
     weeklyChange,
+    currentLBM: round1(currentLBM),
+    goalLBM:    round1(goalLBM),
+    leanChange: round1(leanChange),
+    fatChange:  round1(fatChange),
   }
 }
 
 function summaryText(p: ProfileData, t: Targets): string {
-  const diff = p.goalWeight - p.weight
-  if (diff === 0) return `Maintain ${p.weight}kg — ${t.tdee} kcal/day`
-  const dir = diff > 0 ? 'Gain' : 'Lose'
+  const weightDiff = p.goalWeight - p.weight
   const sign = t.surplusPerDay >= 0 ? '+' : ''
-  return `${dir} ${Math.abs(diff).toFixed(1)}kg in ${p.timeframe} months  →  ${sign}${t.surplusPerDay} kcal/day ${t.surplusPerDay >= 0 ? 'surplus' : 'deficit'}`
+  const label = t.surplusPerDay >= 0 ? 'surplus' : 'deficit'
+  const calText = `${sign}${t.surplusPerDay} kcal/day ${label}`
+
+  if (Math.abs(weightDiff) < 0.05) {
+    return `Recomp ${p.weight}kg  (${p.bodyFat}→${p.goalBodyFat}% BF)  →  ${calText}`
+  }
+  const dir = weightDiff > 0 ? 'Gain' : 'Lose'
+  return `${dir} ${Math.abs(weightDiff).toFixed(1)}kg in ${p.timeframe} months  →  ${calText}`
 }
 
 function bfLabel(bf: number) {
@@ -441,7 +473,7 @@ export default function Profile({ initial, profileName, profileAvatar, onSave, o
               <div style={{ width: `${fPct}%` }} className={styles.barFat} />
             </div>
 
-            {/* TDEE breakdown */}
+            {/* Breakdown */}
             <div className={styles.stats}>
               <div className={styles.statRow}>
                 <span className={styles.statLabel}>BMR (base metabolism)</span>
@@ -463,9 +495,18 @@ export default function Profile({ initial, profileName, profileAvatar, onSave, o
                   {t.weeklyChange >= 0 ? '+' : ''}{t.weeklyChange} kg
                 </span>
               </div>
+              <div className={styles.statDivider} />
               <div className={styles.statRow}>
-                <span className={styles.statLabel}>Lean body mass (current)</span>
-                <span className={styles.statValue}>{Math.round(form.weight * (1 - form.bodyFat / 100))} kg</span>
+                <span className={styles.statLabel}>Lean mass  {t.currentLBM} → {t.goalLBM} kg</span>
+                <span className={styles.statValue} style={{ color: t.leanChange >= 0 ? '#4ade80' : '#f87171' }}>
+                  {t.leanChange >= 0 ? '+' : ''}{t.leanChange} kg
+                </span>
+              </div>
+              <div className={styles.statRow}>
+                <span className={styles.statLabel}>Fat mass  {round1(form.weight * form.bodyFat / 100)} → {round1(form.goalWeight * form.goalBodyFat / 100)} kg</span>
+                <span className={styles.statValue} style={{ color: t.fatChange <= 0 ? '#4ade80' : '#f87171' }}>
+                  {t.fatChange >= 0 ? '+' : ''}{t.fatChange} kg
+                </span>
               </div>
             </div>
 
