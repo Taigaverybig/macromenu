@@ -14,7 +14,7 @@ import Profile from './components/Profile'
 import GroupMembers from './components/GroupMembers'
 import Settings from './components/Settings'
 import {
-  Plus, Search, UtensilsCrossed, Heart, X, Settings as SettingsIcon,
+  Plus, Search, UtensilsCrossed, Heart, X, Settings as SettingsIcon, SlidersHorizontal,
 } from 'lucide-react'
 import styles from './App.module.css'
 
@@ -359,6 +359,7 @@ function MainApp({
   const [showProfile,       setShowProfile]       = useState(false)
   const [showMembers,       setShowMembers]       = useState(false)
   const [showSettings,      setShowSettings]      = useState(false)
+  const [showFilters,       setShowFilters]       = useState(false)
   const [viewRecipe,        setViewRecipe]        = useState<Recipe | null>(null)
   const [editRecipe,        setEditRecipe]        = useState<Recipe | null | undefined>(undefined)
   const [tray,              setTray]              = useState<Record<string, number>>({})
@@ -545,52 +546,127 @@ function MainApp({
           />
         </div>
 
-        {/* Category tabs + macro filters */}
-        <div className={styles.filterRow}>
-          <div className={styles.categoryTabs}>
-            {CATEGORIES.map(cat => (
+        {/* Filters button — shows how many filters are active */}
+        {(() => {
+          const activeCount =
+            (activeCategory !== 'All' ? 1 : 0) +
+            macroFilters.size +
+            (showFavoritesOnly ? 1 : 0)
+          return (
+            <div className={styles.filterBar}>
               <button
-                key={cat}
-                onClick={() => setActiveCategory(cat)}
-                className={activeCategory === cat ? styles.catBtnActive : styles.catBtn}
+                className={[styles.filtersBtn, activeCount > 0 ? styles.filtersBtnActive : ''].filter(Boolean).join(' ')}
+                onClick={() => setShowFilters(true)}
               >
-                {cat}
+                <SlidersHorizontal size={14} />
+                Filters
+                {activeCount > 0 && <span className={styles.filtersBadge}>{activeCount}</span>}
               </button>
-            ))}
-          </div>
-          <div className={styles.macroFilters}>
-            <button
-              onClick={() => setShowFavoritesOnly(v => !v)}
-              className={[styles.macroFilterBtn, showFavoritesOnly ? styles.macroFilterFav : ''].filter(Boolean).join(' ')}
-              title="Favorites"
-            >
-              <Heart size={13} style={{ display: 'inline', marginRight: 4, verticalAlign: 'middle' }} />
-              Favorites
-            </button>
-            {MACRO_FILTERS.filter(m => m !== 'All').map(m => {
-              const active = macroFilters.has(m)
-              return (
-                <button
-                  key={m}
-                  onClick={() => setMacroFilters(prev => {
-                    const next = new Set(prev)
-                    next.has(m) ? next.delete(m) : next.add(m)
-                    return next
-                  })}
-                  className={[
-                    styles.macroFilterBtn,
-                    active && m === 'Protein' ? styles.macroFilterProtein : '',
-                    active && m === 'Carbs'   ? styles.macroFilterCarbs   : '',
-                    active && m === 'Fat'     ? styles.macroFilterFat     : '',
-                  ].filter(Boolean).join(' ')}
-                >
+
+              {/* Active filter pills so the user can see what's on */}
+              {activeCategory !== 'All' && (
+                <span className={styles.activeChip}>
+                  {activeCategory}
+                  <button onClick={() => setActiveCategory('All')}><X size={10} /></button>
+                </span>
+              )}
+              {showFavoritesOnly && (
+                <span className={styles.activeChip}>
+                  Favorites
+                  <button onClick={() => setShowFavoritesOnly(false)}><X size={10} /></button>
+                </span>
+              )}
+              {Array.from(macroFilters).map(m => (
+                <span key={m} className={styles.activeChip}>
                   High {m}
+                  <button onClick={() => setMacroFilters(prev => { const n = new Set(prev); n.delete(m); return n })}>
+                    <X size={10} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )
+        })()}
+      </header>
+
+      {/* ── Filter popup ──────────────────────────────────────────────────── */}
+      {showFilters && (
+        <div className={styles.filterOverlay} onClick={() => setShowFilters(false)}>
+          <div className={styles.filterPanel} onClick={e => e.stopPropagation()}>
+
+            <div className={styles.filterPanelHeader}>
+              <span className={styles.filterPanelTitle}>Filters</span>
+              <button className={styles.filterPanelClose} onClick={() => setShowFilters(false)}>
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Category */}
+            <div className={styles.filterSection}>
+              <p className={styles.filterSectionLabel}>Category</p>
+              <div className={styles.filterChips}>
+                {CATEGORIES.map(cat => (
+                  <button
+                    key={cat}
+                    className={[styles.filterChip, activeCategory === cat ? styles.filterChipActive : ''].filter(Boolean).join(' ')}
+                    onClick={() => setActiveCategory(cat)}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Macro highlights */}
+            <div className={styles.filterSection}>
+              <p className={styles.filterSectionLabel}>Highlights</p>
+              <div className={styles.filterChips}>
+                <button
+                  className={[styles.filterChip, showFavoritesOnly ? styles.filterChipFav : ''].filter(Boolean).join(' ')}
+                  onClick={() => setShowFavoritesOnly(v => !v)}
+                >
+                  <Heart size={12} /> Favorites
                 </button>
-              )
-            })}
+                {MACRO_FILTERS.filter(m => m !== 'All').map(m => {
+                  const on = macroFilters.has(m)
+                  return (
+                    <button
+                      key={m}
+                      className={[
+                        styles.filterChip,
+                        on && m === 'Protein' ? styles.filterChipProtein : '',
+                        on && m === 'Carbs'   ? styles.filterChipCarbs   : '',
+                        on && m === 'Fat'     ? styles.filterChipFat     : '',
+                      ].filter(Boolean).join(' ')}
+                      onClick={() => setMacroFilters(prev => {
+                        const next = new Set(prev)
+                        next.has(m) ? next.delete(m) : next.add(m)
+                        return next
+                      })}
+                    >
+                      High {m}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Clear all */}
+            <button
+              className={styles.filterClearBtn}
+              onClick={() => {
+                setActiveCategory('All')
+                setMacroFilters(new Set())
+                setShowFavoritesOnly(false)
+                setShowFilters(false)
+              }}
+            >
+              Clear all filters
+            </button>
+
           </div>
         </div>
-      </header>
+      )}
 
       <main className={styles.main}>
         {filtered.length === 0 ? (

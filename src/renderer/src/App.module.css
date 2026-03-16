@@ -256,41 +256,184 @@
 .searchInput::placeholder { color: #4b5563; }
 .searchInput:focus { border-color: rgba(255, 255, 255, 0.3); }
 
-/* Row 3: filters */
-.filterRow {
+/* ── Filter bar (replaces the old filter row) ───────────────── */
+.filterBar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-/* ── Category tabs ──────────────────────────────────────────── */
-.categoryTabs {
-  display: flex;
-  gap: 0.375rem;
+  gap: 0.5rem;
   flex-wrap: wrap;
 }
 
-.catBtn {
-  padding: 6px 16px;
+/* The main "Filters" button */
+.filtersBtn {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 6px 14px;
   border-radius: 9999px;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 600;
-  white-space: nowrap;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #9ca3af;
+  cursor: pointer;
   transition: all 0.15s;
-  background-color: transparent;
-  color: #6b7280;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  white-space: nowrap;
+}
+.filtersBtn:hover { background: #2a2a2a; color: #fff; border-color: rgba(255,255,255,0.3); }
+.filtersBtnActive { border-color: #dc2626; color: #fff; }
+
+/* Red badge showing how many filters are active */
+.filtersBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  background: #dc2626;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+/* Small pills showing the active filters next to the button */
+.activeChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 4px 8px 4px 10px;
+  background: rgba(220, 38, 38, 0.15);
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #fca5a5;
+}
+.activeChip button {
+  display: flex;
+  align-items: center;
+  background: none;
+  border: none;
+  color: #fca5a5;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}
+
+/* ── Filter popup overlay ───────────────────────────────────── */
+.filterOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 200;
+  padding: 0;
+}
+
+.filterPanel {
+  width: 100%;
+  max-width: 480px;
+  background: #1a1a2e;
+  border-radius: 1.5rem 1.5rem 0 0;
+  padding: 1.25rem 1.25rem 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  animation: slideUp 0.2s ease;
+}
+
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+
+.filterPanelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.filterPanelTitle {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.filterPanelClose {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255,255,255,0.08);
+  border: none;
+  border-radius: 9999px;
+  width: 32px;
+  height: 32px;
+  color: #9ca3af;
   cursor: pointer;
 }
-.catBtn:hover { background-color: #2a2a2a; color: #ffffff; border-color: rgba(255,255,255,0.25); }
+.filterPanelClose:hover { background: rgba(255,255,255,0.15); color: #fff; }
 
-.catBtnActive {
-  composes: catBtn;
-  background-color: #dc2626;
-  color: #ffffff;
-  border-color: #dc2626;
+.filterSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
 }
+
+.filterSectionLabel {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #6b7280;
+  margin: 0;
+}
+
+.filterChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.filterChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 7px 15px;
+  border-radius: 9999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #9ca3af;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.filterChip:hover { background: #2a2a2a; color: #fff; }
+
+.filterChipActive  { background: #dc2626; border-color: #dc2626; color: #fff; }
+.filterChipFav     { background: #be185d; border-color: #be185d; color: #fff; }
+.filterChipProtein { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.filterChipCarbs   { background: #92400e; border-color: #d97706; color: #fff; }
+.filterChipFat     { background: #166534; border-color: #16a34a; color: #fff; }
+
+.filterClearBtn {
+  width: 100%;
+  padding: 0.75rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.75rem;
+  color: #9ca3af;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.filterClearBtn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 
 /* ── Add Recipe button ──────────────────────────────────────── */
 .addBtn {
