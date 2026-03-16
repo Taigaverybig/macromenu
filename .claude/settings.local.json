@@ -24,7 +24,14 @@
       "Bash(rm postcss.config.js)",
       "Bash(cp postcss.config.cjs postcss.config.js)",
       "Bash(rm postcss.config.cjs)",
-      "Bash(node -e \"const l = require\\(''./node_modules/lucide-react''\\); console.log\\(''DatabaseBackup:'', typeof l.DatabaseBackup\\)\")"
+      "Bash(node -e \"const l = require\\(''./node_modules/lucide-react''\\); console.log\\(''DatabaseBackup:'', typeof l.DatabaseBackup\\)\")",
+      "WebSearch",
+      "WebFetch(domain:spoonacular.com)",
+      "WebFetch(domain:www.themealdb.com)",
+      "WebFetch(domain:calorieninjas.com)",
+      "WebFetch(domain:developer.edamam.com)",
+      "WebFetch(domain:fdc.nal.usda.gov)",
+      "WebFetch(domain:openfoodfacts.github.io)"
     ]
   }
 }

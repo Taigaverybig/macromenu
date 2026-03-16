@@ -1,6 +1,6 @@
 import React from 'react'
 import { Recipe } from '../types'
-import { Pencil, Trash2, Flame, Plus, Minus, Heart } from 'lucide-react'
+import { Pencil, Trash2, Flame, Plus, Minus, Heart, UtensilsCrossed } from 'lucide-react'
 import styles from './MenuCard.module.css'
 
 interface Props {
@@ -40,9 +40,10 @@ const CATEGORY_COLORS: Record<string, string> = {
 }
 
 export default function MenuCard({ recipe, onView, onEdit, onDelete, onAdd, onRemoveOne, trayCount, isFavorite, onToggleFavorite }: Props) {
-  const inTray = trayCount > 0
-  const cardClass = inTray ? styles.cardInTray : styles.card
-  const macro = dominantMacro(recipe)
+  const inTray        = trayCount > 0
+  const cardClass     = inTray ? styles.cardInTray : styles.card
+  const macro         = dominantMacro(recipe)
+  const isRecommended = recipe.creatorId === '__recommended__'
 
   return (
     <div className={cardClass} onClick={() => onView(recipe)}>
@@ -58,8 +59,13 @@ export default function MenuCard({ recipe, onView, onEdit, onDelete, onAdd, onRe
         <span className={`${styles.categoryBadge} ${CATEGORY_COLORS[recipe.category] ?? 'bg-gray-600'}`}>
           {recipe.category}
         </span>
-        {/* Creator avatar — shown in group mode when a recipe has a creator */}
-        {recipe.creatorAvatar || recipe.creatorName ? (
+        {/* Recommended badge — app logo for MacroMenu-curated recipes */}
+        {isRecommended ? (
+          <div className={styles.appBadge} title="MacroMenu Recommended">
+            <UtensilsCrossed size={12} />
+          </div>
+        ) : (recipe.creatorAvatar || recipe.creatorName) ? (
+          /* Creator avatar — shown in group mode */
           <div className={styles.creatorAvatar} title={recipe.creatorName ? `By ${recipe.creatorName}` : ''}>
             {recipe.creatorAvatar
               ? <img src={recipe.creatorAvatar} alt={recipe.creatorName ?? ''} className={styles.creatorAvatarImg} />
@@ -87,20 +93,25 @@ export default function MenuCard({ recipe, onView, onEdit, onDelete, onAdd, onRe
                 <Heart size={12} />
               </button>
             )}
-            <button
-              onClick={e => { e.stopPropagation(); onEdit(recipe) }}
-              className={styles.editBtn}
-              title="Edit"
-            >
-              <Pencil size={12} />
-            </button>
-            <button
-              onClick={e => { e.stopPropagation(); onDelete(recipe.id) }}
-              className={styles.deleteBtn}
-              title="Delete"
-            >
-              <Trash2 size={12} />
-            </button>
+            {/* Recommended recipes cannot be edited or deleted */}
+            {!isRecommended && (
+              <>
+                <button
+                  onClick={e => { e.stopPropagation(); onEdit(recipe) }}
+                  className={styles.editBtn}
+                  title="Edit"
+                >
+                  <Pencil size={12} />
+                </button>
+                <button
+                  onClick={e => { e.stopPropagation(); onDelete(recipe.id) }}
+                  className={styles.deleteBtn}
+                  title="Delete"
+                >
+                  <Trash2 size={12} />
+                </button>
+              </>
+            )}
           </div>
         </div>
 

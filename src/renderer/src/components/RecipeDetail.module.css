@@ -91,12 +91,25 @@
   margin-bottom: 4px;
 }
 
-/* Creator byline (group mode only) */
+/* Creator byline (group mode + recommended) */
 .creatorRow {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
+}
+
+/* App logo for recommended recipes */
+.appBadge {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: #6d28d9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  flex-shrink: 0;
 }
 
 .creatorImg {

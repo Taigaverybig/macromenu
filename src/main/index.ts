@@ -78,6 +78,27 @@ server.get('/api/food-search', async (req: any, res: any) => {
   }
 })
 
+// ── Spoonacular Recipe Search Proxy ──────────────────────────────────────────
+// Keeps the Spoonacular API key server-side.
+// GET /api/spoonacular-search?type=breakfast&number=10&...
+server.get('/api/spoonacular-search', async (req: any, res: any) => {
+  const apiKey = process.env.SPOONACULAR_KEY || ''
+  if (!apiKey) return res.json({ results: [] })
+
+  const qs = new URLSearchParams(req.query as Record<string, string>)
+  qs.set('apiKey', apiKey)
+
+  try {
+    const response = await fetch(
+      `https://api.spoonacular.com/recipes/complexSearch?${qs}`
+    )
+    const json = await response.json()
+    res.json(json)
+  } catch {
+    res.json({ results: [] })
+  }
+})
+
 // SPA fallback — any unknown route serves index.html (needed for browser clients)
 server.use((_req: any, res: any) => {
   res.sendFile(path.join(rendererPath, 'index.html'))

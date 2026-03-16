@@ -74,6 +74,23 @@
   flex-shrink: 0;
 }
 
+/* App logo badge for MacroMenu-recommended recipes */
+.appBadge {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: #6d28d9;
+  border: 2px solid rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  flex-shrink: 0;
+}
+
 .creatorAvatarImg {
   width: 100%;
   height: 100%;

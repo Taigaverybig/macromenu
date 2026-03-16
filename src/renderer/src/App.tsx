@@ -2,6 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { Recipe, Category, ProfileData, UserProfile } from './types'
 import { useRecipes } from './store/recipes'
 import { useMyProfile } from './store/myProfile'
+import { useRecommendedRecipes } from './store/recommendedRecipes'
 import { useGroupRecipes, useGroupProfiles, joinGroup, createGroup, upsertProfileToGroup } from './store/groupStore'
 import { supabase } from './store/supabase'
 import MenuCard from './components/MenuCard'
@@ -14,7 +15,7 @@ import Profile from './components/Profile'
 import GroupMembers from './components/GroupMembers'
 import Settings from './components/Settings'
 import {
-  Plus, Search, UtensilsCrossed, Heart, X, Settings as SettingsIcon, SlidersHorizontal,
+  Plus, Search, UtensilsCrossed, Heart, X, Settings as SettingsIcon, SlidersHorizontal, Sparkles,
 } from 'lucide-react'
 import styles from './App.module.css'
 
@@ -360,6 +361,13 @@ function MainApp({
   const [showMembers,       setShowMembers]       = useState(false)
   const [showSettings,      setShowSettings]      = useState(false)
   const [showFilters,       setShowFilters]       = useState(false)
+  const [showRecommended,   setShowRecommended]   = useState(false)
+
+  // Recommended recipes (Spoonacular, cached 24 h)
+  const recommended = useRecommendedRecipes()
+
+  // Use recommended pool when the toggle is on; otherwise show the user's own recipes
+  const recipePool = showRecommended ? recommended.recipes : recipes
   const [viewRecipe,        setViewRecipe]        = useState<Recipe | null>(null)
   const [editRecipe,        setEditRecipe]        = useState<Recipe | null | undefined>(undefined)
   const [tray,              setTray]              = useState<Record<string, number>>({})
@@ -394,14 +402,14 @@ function MainApp({
 
   // ── Filtering ────────────────────────────────────────────────────────────
   const filtered = useMemo(() =>
-    recipes.filter(r => {
+    recipePool.filter(r => {
       const matchCat    = activeCategory === 'All' || r.category === activeCategory
       const matchSearch = !search || r.name.toLowerCase().includes(search.toLowerCase()) || r.description.toLowerCase().includes(search.toLowerCase())
       const matchMacro  = macroFilters.size === 0 || macroFilters.has(dominantMacro(r))
       const matchFav    = !showFavoritesOnly || favorites.includes(r.id)
       return matchCat && matchSearch && matchMacro && matchFav
     }),
-    [recipes, activeCategory, search, macroFilters, showFavoritesOnly, favorites]
+    [recipePool, activeCategory, search, macroFilters, showFavoritesOnly, favorites]
   )
 
   // ── Tray ─────────────────────────────────────────────────────────────────
@@ -551,7 +559,8 @@ function MainApp({
           const activeCount =
             (activeCategory !== 'All' ? 1 : 0) +
             macroFilters.size +
-            (showFavoritesOnly ? 1 : 0)
+            (showFavoritesOnly ? 1 : 0) +
+            (showRecommended ? 1 : 0)
           return (
             <div className={styles.filterBar}>
               <button
@@ -584,6 +593,12 @@ function MainApp({
                   </button>
                 </span>
               ))}
+              {showRecommended && (
+                <span className={styles.activeChip}>
+                  Recommended
+                  <button onClick={() => setShowRecommended(false)}><X size={10} /></button>
+                </span>
+              )}
             </div>
           )
         })()}
@@ -599,6 +614,31 @@ function MainApp({
               <button className={styles.filterPanelClose} onClick={() => setShowFilters(false)}>
                 <X size={18} />
               </button>
+            </div>
+
+            {/* Recommended toggle */}
+            <div className={styles.filterSection}>
+              <p className={styles.filterSectionLabel}>Source</p>
+              <div className={styles.filterChips}>
+                <button
+                  className={[styles.filterChip, !showRecommended ? styles.filterChipActive : ''].filter(Boolean).join(' ')}
+                  onClick={() => setShowRecommended(false)}
+                >
+                  My Recipes
+                </button>
+                <button
+                  className={[styles.filterChip, showRecommended ? styles.filterChipRecommended : ''].filter(Boolean).join(' ')}
+                  onClick={() => setShowRecommended(true)}
+                >
+                  <Sparkles size={12} /> Recommended
+                  {recommended.loading && <span style={{ fontSize: '0.7rem', opacity: 0.7 }}> Loading…</span>}
+                </button>
+              </div>
+              {recommended.error && (
+                <p style={{ fontSize: '0.75rem', color: '#f87171', margin: '0.25rem 0 0' }}>
+                  {recommended.error}
+                </p>
+              )}
             </div>
 
             {/* Category */}
@@ -658,6 +698,7 @@ function MainApp({
                 setActiveCategory('All')
                 setMacroFilters(new Set())
                 setShowFavoritesOnly(false)
+                setShowRecommended(false)
                 setShowFilters(false)
               }}
             >

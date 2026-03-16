@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Recipe } from '../types'
-import { X, Flame, Pencil, ChevronDown } from 'lucide-react'
+import { X, Flame, Pencil, ChevronDown, UtensilsCrossed } from 'lucide-react'
 import MacroBadge from './MacroBadge'
 import styles from './RecipeDetail.module.css'
 
@@ -11,8 +11,9 @@ interface Props {
 }
 
 export default function RecipeDetail({ recipe, onClose, onEdit }: Props) {
-  const [stepsOpen, setStepsOpen] = useState(false)
-  const totalWeight = recipe.ingredients.reduce((sum, i) => sum + i.amount, 0)
+  const [stepsOpen,     setStepsOpen]     = useState(false)
+  const isRecommended = recipe.creatorId === '__recommended__'
+  const totalWeight   = recipe.ingredients.reduce((sum, i) => sum + i.amount, 0)
 
   const p = recipe.totalProtein * 4
   const c = recipe.totalCarbs * 4
@@ -33,7 +34,9 @@ export default function RecipeDetail({ recipe, onClose, onEdit }: Props) {
           )}
           <div className={styles.heroGradient} />
           <button onClick={onClose} className={styles.closeBtn}><X size={18} /></button>
-          <button onClick={() => { onClose(); onEdit(recipe) }} className={styles.editBtn}><Pencil size={18} /></button>
+          {!isRecommended && (
+            <button onClick={() => { onClose(); onEdit(recipe) }} className={styles.editBtn}><Pencil size={18} /></button>
+          )}
         </div>
 
         <div className={styles.content}>
@@ -44,8 +47,13 @@ export default function RecipeDetail({ recipe, onClose, onEdit }: Props) {
               <span className={styles.categoryTag}>{recipe.category}</span>
             </div>
 
-            {/* Creator info — only shown in group mode when the recipe has a creator */}
-            {recipe.creatorName && (
+            {/* Creator info */}
+            {isRecommended ? (
+              <div className={styles.creatorRow}>
+                <div className={styles.appBadge}><UtensilsCrossed size={12} /></div>
+                <span className={styles.creatorLabel}>MacroMenu Recommended</span>
+              </div>
+            ) : recipe.creatorName ? (
               <div className={styles.creatorRow}>
                 {recipe.creatorAvatar
                   ? <img src={recipe.creatorAvatar} alt={recipe.creatorName} className={styles.creatorImg} />
@@ -53,7 +61,7 @@ export default function RecipeDetail({ recipe, onClose, onEdit }: Props) {
                 }
                 <span className={styles.creatorLabel}>by {recipe.creatorName}</span>
               </div>
-            )}
+            ) : null}
             {recipe.description && (
               <div className={styles.stepsWrap}>
                 <button
