@@ -80,6 +80,36 @@ export default function RecipeDetail({ recipe, onClose, onEdit }: Props) {
                 )}
               </div>
             )}
+            {/* Ingredient list — shown right after instructions so you can prep while reading */}
+            {recipe.ingredients.length > 0 && (
+              <div className={styles.ingredientSection}>
+                <h3 className={styles.ingredientTitle}>Ingredients</h3>
+                <div className={styles.ingredientList}>
+                  {recipe.ingredients.map(ing => {
+                    const hasMacros = ing.calories + ing.protein + ing.carbs + ing.fat > 0
+                    return (
+                      <div key={ing.id} className={styles.ingredientRow}>
+                        <div className={styles.ingredientLeft}>
+                          <span className={styles.ingredientName}>{ing.name}</span>
+                          {ing.amount > 0 && (
+                            <span className={styles.ingredientAmount}>{ing.amount} {ing.unit}</span>
+                          )}
+                        </div>
+                        {hasMacros && (
+                          <div className={styles.ingredientMacros}>
+                            <span className="text-orange-300">{ing.calories} kcal</span>
+                            <span className="text-blue-300">{ing.protein}g P</span>
+                            <span className="text-yellow-300">{ing.carbs}g C</span>
+                            <span className="text-orange-300">{ing.fat}g F</span>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
             {recipe.servings > 1 && (
               <p className={styles.servingNote}>
                 Macros shown per serving ({recipe.servings} total servings)
@@ -107,38 +137,6 @@ export default function RecipeDetail({ recipe, onClose, onEdit }: Props) {
               <span>Protein</span><span>Carbs</span><span>Fat</span>
             </div>
           </div>
-
-          {recipe.ingredients.length > 0 && (
-            <div>
-              <h3 className={styles.ingredientTitle}>Ingredients</h3>
-              <div className={styles.ingredientList}>
-                {recipe.ingredients.map(ing => {
-                  const hasMacros = ing.calories + ing.protein + ing.carbs + ing.fat > 0
-                  return (
-                    <div key={ing.id} className={styles.ingredientRow}>
-                      <div className={styles.ingredientLeft}>
-                        <span className={styles.ingredientName}>{ing.name}</span>
-                        <span className={styles.ingredientAmount}>
-                          {ing.amount > 0 ? `${ing.amount} ${ing.unit}` : ''}
-                        </span>
-                      </div>
-                      {hasMacros && (
-                        <div className={styles.ingredientMacros}>
-                          <span className="text-orange-300">{ing.calories} kcal</span>
-                          <span className="text-blue-300">{ing.protein}g P</span>
-                          <span className="text-yellow-300">{ing.carbs}g C</span>
-                          <span className="text-orange-300">{ing.fat}g F</span>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-              {totalWeight > 0 && (
-                <p className={styles.totalWeight}>Total ingredient weight: {totalWeight}g</p>
-              )}
-            </div>
-          )}
 
         </div>
       </div>
