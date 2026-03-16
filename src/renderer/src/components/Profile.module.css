@@ -81,6 +81,38 @@
   border-radius: 0 0 1.5rem 0;
 }
 
+/* ── Identity row (avatar + name edit) ──────────────────────── */
+.identityRow {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+  background: rgba(255,255,255,0.04);
+  border-radius: 0.75rem;
+}
+.avatarEdit {
+  position: relative; width: 52px; height: 52px; border-radius: 50%;
+  background: #374151; border: none; cursor: pointer;
+  overflow: hidden; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.avatarEditImg { width: 100%; height: 100%; object-fit: cover; }
+.avatarEditInitial { font-size: 1.3rem; font-weight: 700; color: #fff; }
+.avatarEditOverlay {
+  position: absolute; inset: 0; background: rgba(0,0,0,0.5);
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; opacity: 0; transition: opacity 0.15s;
+}
+.avatarEdit:hover .avatarEditOverlay,
+.avatarEdit:active .avatarEditOverlay { opacity: 1; }
+.nameInput {
+  flex: 1; background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.1); border-radius: 0.5rem;
+  color: #fff; font-size: 0.95rem; font-weight: 600;
+  padding: 0.5rem 0.75rem; outline: none;
+}
+.nameInput:focus { border-color: #e53e3e; }
+
 /* ── Section titles ─────────────────────────────────────────── */
 .sectionTitle {
   font-family: 'Bebas Neue', 'Impact', sans-serif;

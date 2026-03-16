@@ -64,6 +64,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { v4 as uuidv4 } from 'uuid'
 import { supabase } from './supabase'
 import { Recipe, UserProfile, ProfileData, Group } from '../types'
+// UserProfile is used both for the members list and for upsertProfileToGroup
 
 // ── Helpers: convert snake_case DB rows → camelCase app types ────────────────
 
@@ -122,6 +123,22 @@ export async function createGroup(name: string): Promise<Group | null> {
     .single()
   if (error || !data) { console.error('createGroup:', error); return null }
   return { id: data.id, name: data.name, code: data.code, createdAt: data.created_at }
+}
+
+/**
+ * Upsert the local profile into a group's profiles table.
+ * Called when joining/creating a group and whenever profile data changes.
+ */
+export async function upsertProfileToGroup(groupId: string, profile: UserProfile): Promise<void> {
+  if (!supabase) return
+  await supabase.from('profiles').upsert({
+    id:           profile.id,
+    group_id:     groupId,
+    name:         profile.name,
+    avatar:       profile.avatar,
+    profile_data: profile.profileData,
+    favorites:    profile.favorites,
+  })
 }
 
 /** Look up a group by its invite code. Returns null if not found. */

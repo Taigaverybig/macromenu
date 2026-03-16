@@ -1,14 +1,13 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { Recipe, Category, ProfileData, UserProfile } from './types'
 import { useRecipes } from './store/recipes'
-import { useUserProfiles } from './store/userProfiles'
-import { useGroupRecipes, useGroupProfiles, joinGroup, createGroup } from './store/groupStore'
+import { useMyProfile } from './store/myProfile'
+import { useGroupRecipes, useGroupProfiles, joinGroup, createGroup, upsertProfileToGroup } from './store/groupStore'
 import MenuCard from './components/MenuCard'
 import RecipeDetail from './components/RecipeDetail'
 import RecipeForm from './components/RecipeForm'
 import TrayBar from './components/TrayBar'
-import ProfileSelect from './components/ProfileSelect'
-import GroupSelect from './components/GroupSelect'
+import SetupProfile from './components/SetupProfile'
 import Profile from './components/Profile'
 import GroupMembers from './components/GroupMembers'
 import Settings from './components/Settings'
@@ -110,6 +109,9 @@ export default function App() {
   async function handleJoinGroup(code: string): Promise<string | null> {
     const group = await joinGroup(code)
     if (!group) return 'Group not found. Check the code and try again.'
+    // Sync this device's profile into the group so other members can see it
+    const raw = localStorage.getItem('macromenu_my_profile')
+    if (raw) await upsertProfileToGroup(group.id, JSON.parse(raw) as UserProfile)
     handleGroupSelect(group.id, group.code)
     setTimeout(() => window.location.reload(), 800)
     return null
@@ -118,6 +120,8 @@ export default function App() {
   async function handleCreateGroup(name: string): Promise<{ code: string } | null> {
     const group = await createGroup(name)
     if (!group) return null
+    const raw = localStorage.getItem('macromenu_my_profile')
+    if (raw) await upsertProfileToGroup(group.id, JSON.parse(raw) as UserProfile)
     handleGroupSelect(group.id, group.code)
     setTimeout(() => window.location.reload(), 1200)
     return { code: group.code }
@@ -147,7 +151,7 @@ export default function App() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// SoloApp — single-device mode, uses localStorage via the existing hooks.
+// SoloApp — single-device mode, one profile per device stored in localStorage.
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface SoloAppProps {
@@ -158,28 +162,15 @@ interface SoloAppProps {
 }
 
 function SoloApp({ installBanner, onSwitchGroup, onJoinGroup, onCreateGroup }: SoloAppProps) {
-  const profileStore = useUserProfiles()
-  const recipeStore  = useRecipes()
-  const [activeProfileId, setActiveProfileId] = useState<string | null>(null)
-  const activeProfile = profileStore.profiles.find(p => p.id === activeProfileId) ?? null
+  const myProfile   = useMyProfile()
+  const recipeStore = useRecipes()
 
-  if (!profileStore.loading && activeProfileId === null) {
+  // First run — no profile yet
+  if (!myProfile.profile) {
     return (
       <>
         {installBanner}
-        <ProfileSelect
-          profiles={profileStore.profiles}
-          onSelect={setActiveProfileId}
-          onAdd={(name, avatar) => {
-            const p = profileStore.addProfile(name, avatar)
-            setActiveProfileId(p.id)
-          }}
-          onDelete={profileStore.deleteProfile}
-          onEditName={(id, val) => {
-            if (val.startsWith('data:')) profileStore.updateProfile(id, { avatar: val })
-            else profileStore.updateProfile(id, { name: val })
-          }}
-        />
+        <SetupProfile onCreate={(name, avatar) => myProfile.createProfile(name, avatar)} />
       </>
     )
   }
@@ -187,20 +178,17 @@ function SoloApp({ installBanner, onSwitchGroup, onJoinGroup, onCreateGroup }: S
   return (
     <MainApp
       {...recipeStore}
-      activeProfile={activeProfile}
+      activeProfile={myProfile.profile}
       installBanner={installBanner}
       onJoinGroup={onJoinGroup}
       onCreateGroup={onCreateGroup}
       onLeaveGroup={onSwitchGroup}
-      allProfiles={profileStore.profiles}
-      activeProfileId={activeProfileId}
-      onSaveProfileData={(data) =>
-        activeProfileId && profileStore.saveProfileData(activeProfileId, data)
-      }
-      onToggleFavorite={(recipeId) =>
-        activeProfileId && profileStore.toggleFavorite(activeProfileId, recipeId)
-      }
-      favorites={activeProfile?.favorites ?? []}
+      allProfiles={[myProfile.profile]}
+      activeProfileId={myProfile.profile.id}
+      onSaveProfileData={myProfile.saveProfileData}
+      onUpdateIdentity={myProfile.updateIdentity}
+      onToggleFavorite={myProfile.toggleFavorite}
+      favorites={myProfile.profile.favorites}
     />
   )
 }
@@ -218,39 +206,28 @@ interface GroupAppProps {
 }
 
 function GroupApp({ groupId, installBanner, onSwitchGroup, onJoinGroup, onCreateGroup }: GroupAppProps) {
-  const profileStore = useGroupProfiles(groupId)
-  const [activeProfileId, setActiveProfileId] = useState<string | null>(null)
-  const activeProfile = profileStore.profiles.find(p => p.id === activeProfileId) ?? null
+  const myProfile    = useMyProfile()
+  const memberStore  = useGroupProfiles(groupId)   // all group members (for View Members)
+  const groupCode    = localStorage.getItem('macromenu_group_code') ?? ''
 
-  // Pass the active profile's info to the recipe store so new recipes are stamped
   const recipeStore = useGroupRecipes(
     groupId,
-    activeProfileId,
-    activeProfile?.name ?? '',
-    activeProfile?.avatar ?? null,
+    myProfile.profile?.id ?? null,
+    myProfile.profile?.name ?? '',
+    myProfile.profile?.avatar ?? null,
   )
 
-  // Retrieve the group code from localStorage so we can show it in the header
-  // (stored when the group was created / joined)
-  const groupCode = localStorage.getItem('macromenu_group_code') ?? ''
+  // Ensure this device's profile is in Supabase for this group
+  useEffect(() => {
+    if (myProfile.profile) upsertProfileToGroup(groupId, myProfile.profile)
+  }, [groupId, myProfile.profile?.id])
 
-  if (!profileStore.loading && activeProfileId === null) {
+  // First run — no profile yet
+  if (!myProfile.profile) {
     return (
       <>
         {installBanner}
-        <ProfileSelect
-          profiles={profileStore.profiles}
-          onSelect={setActiveProfileId}
-          onAdd={async (name, avatar) => {
-            const p = await profileStore.addProfile(name, avatar)
-            setActiveProfileId(p.id)
-          }}
-          onDelete={profileStore.deleteProfile}
-          onEditName={(id, val) => {
-            if (val.startsWith('data:')) profileStore.updateProfile(id, { avatar: val })
-            else profileStore.updateProfile(id, { name: val })
-          }}
-        />
+        <SetupProfile onCreate={(name, avatar) => myProfile.createProfile(name, avatar)} />
       </>
     )
   }
@@ -258,20 +235,24 @@ function GroupApp({ groupId, installBanner, onSwitchGroup, onJoinGroup, onCreate
   return (
     <MainApp
       {...recipeStore}
-      activeProfile={activeProfile}
+      activeProfile={myProfile.profile}
       installBanner={installBanner}
       onJoinGroup={onJoinGroup}
       onCreateGroup={onCreateGroup}
       onLeaveGroup={onSwitchGroup}
-      allProfiles={profileStore.profiles}
-      activeProfileId={activeProfileId}
-      onSaveProfileData={(data) =>
-        activeProfileId && profileStore.saveProfileData(activeProfileId, data)
-      }
-      onToggleFavorite={(recipeId) =>
-        activeProfileId && profileStore.toggleFavorite(activeProfileId, recipeId)
-      }
-      favorites={activeProfile?.favorites ?? []}
+      allProfiles={memberStore.profiles}
+      activeProfileId={myProfile.profile.id}
+      onSaveProfileData={(data) => {
+        myProfile.saveProfileData(data)
+        // Keep Supabase in sync with the updated goals
+        upsertProfileToGroup(groupId, { ...myProfile.profile!, profileData: data })
+      }}
+      onUpdateIdentity={(name, avatar) => {
+        myProfile.updateIdentity(name, avatar)
+        upsertProfileToGroup(groupId, { ...myProfile.profile!, name, avatar })
+      }}
+      onToggleFavorite={myProfile.toggleFavorite}
+      favorites={myProfile.profile.favorites}
       groupCode={groupCode}
     />
   )
@@ -293,6 +274,7 @@ interface MainAppProps {
   onCreateGroup: (name: string) => Promise<{ code: string } | null>
   onLeaveGroup: () => void
   onSaveProfileData: (data: ProfileData) => void
+  onUpdateIdentity: (name: string, avatar: string | null) => void
   onToggleFavorite: (recipeId: string) => void
   favorites: string[]
   allProfiles: UserProfile[]       // all members in the group (or just this user in solo)
@@ -303,7 +285,8 @@ interface MainAppProps {
 function MainApp({
   recipes, addRecipe, updateRecipe, deleteRecipe,
   activeProfile, installBanner,
-  onJoinGroup, onCreateGroup, onLeaveGroup, onSaveProfileData, onToggleFavorite,
+  onJoinGroup, onCreateGroup, onLeaveGroup,
+  onSaveProfileData, onUpdateIdentity, onToggleFavorite,
   favorites, allProfiles, activeProfileId, groupCode,
 }: MainAppProps) {
   const [search,            setSearch]            = useState('')
@@ -598,7 +581,10 @@ function MainApp({
       {showProfile && activeProfile && (
         <Profile
           initial={activeProfile.profileData}
+          profileName={activeProfile.name}
+          profileAvatar={activeProfile.avatar}
           onSave={onSaveProfileData}
+          onUpdateIdentity={onUpdateIdentity}
           onClose={() => setShowProfile(false)}
           currentGroupCode={groupCode}
           onJoinGroup={onJoinGroup}

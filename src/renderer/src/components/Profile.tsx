@@ -1,11 +1,14 @@
-import React, { useState } from 'react'
+import React, { useState, useRef } from 'react'
 import { ProfileData, ActivityLevel } from '../types'
-import { X } from 'lucide-react'
+import { X, Camera } from 'lucide-react'
 import styles from './Profile.module.css'
 
 interface Props {
   initial: ProfileData | null
+  profileName?: string
+  profileAvatar?: string | null
   onSave: (data: ProfileData) => void
+  onUpdateIdentity?: (name: string, avatar: string | null) => void
   onClose: () => void
   /** Current group code (shown when already in a group) */
   currentGroupCode?: string
@@ -83,8 +86,31 @@ function bfLabel(bf: number) {
   return 'High'
 }
 
-export default function Profile({ initial, onSave, onClose, currentGroupCode, onJoinGroup, onCreateGroup }: Props) {
+export default function Profile({ initial, profileName, profileAvatar, onSave, onUpdateIdentity, onClose, currentGroupCode, onJoinGroup, onCreateGroup }: Props) {
   const [form, setForm] = useState<ProfileData>(initial ?? DEFAULT_FORM)
+
+  // Identity editing (name + avatar)
+  const [editName,   setEditName]   = useState(profileName ?? '')
+  const [editAvatar, setEditAvatar] = useState<string | null>(profileAvatar ?? null)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  function handleAvatarFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = ev => {
+      const newAvatar = ev.target?.result as string
+      setEditAvatar(newAvatar)
+      onUpdateIdentity?.(editName, newAvatar)
+    }
+    reader.readAsDataURL(file)
+  }
+
+  function handleNameBlur() {
+    if (editName.trim() && editName !== profileName) {
+      onUpdateIdentity?.(editName.trim(), editAvatar)
+    }
+  }
   const t = calc(form)
 
   // Group section state
@@ -161,6 +187,34 @@ export default function Profile({ initial, onSave, onClose, currentGroupCode, on
 
           {/* ── LEFT: inputs ─────────────────────────── */}
           <div className={styles.left}>
+
+            {/* Identity — name + avatar */}
+            {onUpdateIdentity && (
+              <div className={styles.identityRow}>
+                <button type="button" className={styles.avatarEdit} onClick={() => fileRef.current?.click()}>
+                  {editAvatar
+                    ? <img src={editAvatar} alt="avatar" className={styles.avatarEditImg} />
+                    : <span className={styles.avatarEditInitial}>{editName[0]?.toUpperCase() || '?'}</span>
+                  }
+                  <div className={styles.avatarEditOverlay}><Camera size={14} /></div>
+                </button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleAvatarFile}
+                  style={{ display: 'none' }}
+                />
+                <input
+                  className={styles.nameInput}
+                  value={editName}
+                  onChange={e => setEditName(e.target.value)}
+                  onBlur={handleNameBlur}
+                  maxLength={30}
+                  placeholder="Your name"
+                />
+              </div>
+            )}
 
             {/* About you */}
             <div>
