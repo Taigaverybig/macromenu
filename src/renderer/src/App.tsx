@@ -369,17 +369,27 @@ function MainApp({
   const [showProfile,       setShowProfile]       = useState(false)
   const [showMembers,       setShowMembers]       = useState(false)
   const [showSettings,      setShowSettings]      = useState(false)
-  const [showFilters,   setShowFilters]   = useState(false)
-  const [recipeSource,  setRecipeSource]  = useState<RecipeSource>('my')
+  const [showFilters,      setShowFilters]      = useState(false)
+  const [recipeSource,     setRecipeSource]     = useState<RecipeSource>('my')
+  const [showMyRecipes,    setShowMyRecipes]    = useState(true)
+  const [showGroupRecipes, setShowGroupRecipes] = useState(true)
+  const isGroupMode = Boolean(groupCode)
 
   // Recommended recipes (Spoonacular, cached 7 days)
   const recommended = useRecommendedRecipes()
 
-  // Pick recipe pool based on the active source
-  const recipePool =
-    recipeSource === 'recommended' ? recommended.recipes :
-    recipeSource === 'saved'       ? savedStore.savedRecipes :
-    recipes
+  // Pick recipe pool based on the active source + my/group sub-filters
+  const recipePool: Recipe[] = (() => {
+    if (recipeSource === 'recommended') return recommended.recipes
+    if (recipeSource === 'saved') return savedStore.savedRecipes
+    // 'my' source — in group mode apply my/group creator filter
+    if (!isGroupMode || (showMyRecipes && showGroupRecipes)) return recipes
+    if (!showMyRecipes && !showGroupRecipes) return []
+    return recipes.filter(r => {
+      const isOwn = !r.creatorId || r.creatorId === activeProfile?.id
+      return isOwn ? showMyRecipes : showGroupRecipes
+    })
+  })()
   const [viewRecipe,        setViewRecipe]        = useState<Recipe | null>(null)
   const [editRecipe,        setEditRecipe]        = useState<Recipe | null | undefined>(undefined)
   const [tray,              setTray]              = useState<Record<string, number>>({})
@@ -573,7 +583,9 @@ function MainApp({
             (activeCategory !== 'All' ? 1 : 0) +
             macroFilters.size +
             (showFavoritesOnly ? 1 : 0) +
-            (recipeSource !== 'my' ? 1 : 0)
+            (recipeSource !== 'my' ? 1 : 0) +
+            (isGroupMode && recipeSource === 'my' && !showMyRecipes ? 1 : 0) +
+            (isGroupMode && recipeSource === 'my' && !showGroupRecipes ? 1 : 0)
           return (
             <div className={styles.filterBar}>
               <button
@@ -618,6 +630,18 @@ function MainApp({
                   <button onClick={() => setRecipeSource('my')}><X size={10} /></button>
                 </span>
               )}
+              {recipeSource === 'my' && isGroupMode && showMyRecipes && !showGroupRecipes && (
+                <span className={styles.activeChip}>
+                  My recipes only
+                  <button onClick={() => setShowGroupRecipes(true)}><X size={10} /></button>
+                </span>
+              )}
+              {recipeSource === 'my' && isGroupMode && !showMyRecipes && showGroupRecipes && (
+                <span className={styles.activeChip}>
+                  Group only
+                  <button onClick={() => setShowMyRecipes(true)}><X size={10} /></button>
+                </span>
+              )}
             </div>
           )
         })()}
@@ -640,11 +664,25 @@ function MainApp({
               <p className={styles.filterSectionLabel}>Source</p>
               <div className={styles.filterChips}>
                 <button
-                  className={[styles.filterChip, recipeSource === 'my' ? styles.filterChipActive : ''].filter(Boolean).join(' ')}
-                  onClick={() => setRecipeSource('my')}
+                  className={[styles.filterChip, (recipeSource === 'my' && showMyRecipes) ? styles.filterChipActive : ''].filter(Boolean).join(' ')}
+                  onClick={() => {
+                    if (recipeSource !== 'my') { setRecipeSource('my'); setShowMyRecipes(true); setShowGroupRecipes(true) }
+                    else setShowMyRecipes(v => !v)
+                  }}
                 >
                   My Recipes
                 </button>
+                {isGroupMode && (
+                  <button
+                    className={[styles.filterChip, (recipeSource === 'my' && showGroupRecipes) ? styles.filterChipGroup : ''].filter(Boolean).join(' ')}
+                    onClick={() => {
+                      if (recipeSource !== 'my') { setRecipeSource('my'); setShowMyRecipes(true); setShowGroupRecipes(true) }
+                      else setShowGroupRecipes(v => !v)
+                    }}
+                  >
+                    Group Recipes
+                  </button>
+                )}
                 <button
                   className={[styles.filterChip, recipeSource === 'recommended' ? styles.filterChipRecommended : ''].filter(Boolean).join(' ')}
                   onClick={() => setRecipeSource('recommended')}
@@ -724,6 +762,8 @@ function MainApp({
                 setMacroFilters(new Set())
                 setShowFavoritesOnly(false)
                 setRecipeSource('my')
+                setShowMyRecipes(true)
+                setShowGroupRecipes(true)
                 setShowFilters(false)
               }}
             >
