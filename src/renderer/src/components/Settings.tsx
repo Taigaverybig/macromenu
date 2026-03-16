@@ -13,13 +13,14 @@ interface Props {
   onImport: () => void
   onCheckUpdate: () => void
   onLeaveGroup: () => void        // leaves group (switches back to solo)
+  onSignOut: () => void           // signs out of the account
   onViewMembers?: () => void      // opens Group Members modal (group mode only)
   onClose: () => void
 }
 
 export default function Settings({
   groupCode, checking,
-  onExport, onImport, onCheckUpdate, onLeaveGroup, onViewMembers,
+  onExport, onImport, onCheckUpdate, onLeaveGroup, onSignOut, onViewMembers,
   onClose,
 }: Props) {
   const inGroup = Boolean(groupCode)
@@ -103,6 +104,14 @@ export default function Settings({
               <div className={styles.rowText}>
                 <span className={styles.rowTitle}>Check for Updates</span>
                 <span className={styles.rowSub}>{checking ? 'Checking…' : 'See if a newer version is available'}</span>
+              </div>
+            </button>
+
+            <button className={`${styles.row} ${styles.rowDanger}`} onClick={() => { onSignOut(); onClose() }}>
+              <div className={styles.rowIcon}><LogOut size={18} /></div>
+              <div className={styles.rowText}>
+                <span className={styles.rowTitle}>Sign Out</span>
+                <span className={styles.rowSub}>Log out of your account on this device</span>
               </div>
             </button>
           </section>

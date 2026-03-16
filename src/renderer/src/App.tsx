@@ -3,11 +3,13 @@ import { Recipe, Category, ProfileData, UserProfile } from './types'
 import { useRecipes } from './store/recipes'
 import { useMyProfile } from './store/myProfile'
 import { useGroupRecipes, useGroupProfiles, joinGroup, createGroup, upsertProfileToGroup } from './store/groupStore'
+import { supabase } from './store/supabase'
 import MenuCard from './components/MenuCard'
 import RecipeDetail from './components/RecipeDetail'
 import RecipeForm from './components/RecipeForm'
 import TrayBar from './components/TrayBar'
 import SetupProfile from './components/SetupProfile'
+import AuthScreen from './components/AuthScreen'
 import Profile from './components/Profile'
 import GroupMembers from './components/GroupMembers'
 import Settings from './components/Settings'
@@ -41,6 +43,35 @@ function dominantMacro(r: Recipe): MacroFilter {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function App() {
+  // ── Auth (Supabase) ───────────────────────────────────────────────────────
+  // authUserId is the Supabase Auth user ID — stable across devices.
+  // null means not logged in (or Supabase is not configured).
+  const [authUserId,   setAuthUserId]   = useState<string | null>(null)
+  const [authLoading,  setAuthLoading]  = useState(Boolean(supabase))
+
+  useEffect(() => {
+    if (!supabase) return
+
+    // Restore existing session from localStorage (works offline after first login)
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setAuthUserId(session?.user?.id ?? null)
+      setAuthLoading(false)
+    })
+
+    // Keep auth state in sync (login / logout events)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuthUserId(session?.user?.id ?? null)
+    })
+
+    return () => subscription.unsubscribe()
+  }, [])
+
+  async function handleSignOut() {
+    await supabase?.auth.signOut()
+    setAuthUserId(null)
+  }
+
+  // ── Group mode ────────────────────────────────────────────────────────────
   // "solo"  → single-device localStorage mode (default on first visit)
   // <uuid>  → group mode via Supabase
   // GroupSelect is no longer shown on startup — users join via the Profile modal
@@ -109,8 +140,9 @@ export default function App() {
   async function handleJoinGroup(code: string): Promise<string | null> {
     const group = await joinGroup(code)
     if (!group) return 'Group not found. Check the code and try again.'
-    // Sync this device's profile into the group so other members can see it
-    const raw = localStorage.getItem('macromenu_my_profile')
+    // Sync the local profile into the group so other members can see it
+    const profileKey = authUserId ? `macromenu_profile_${authUserId}` : 'macromenu_my_profile'
+    const raw = localStorage.getItem(profileKey)
     if (raw) await upsertProfileToGroup(group.id, JSON.parse(raw) as UserProfile)
     handleGroupSelect(group.id, group.code)
     setTimeout(() => window.location.reload(), 800)
@@ -120,32 +152,57 @@ export default function App() {
   async function handleCreateGroup(name: string): Promise<{ code: string } | null> {
     const group = await createGroup(name)
     if (!group) return null
-    const raw = localStorage.getItem('macromenu_my_profile')
+    const profileKey = authUserId ? `macromenu_profile_${authUserId}` : 'macromenu_my_profile'
+    const raw = localStorage.getItem(profileKey)
     if (raw) await upsertProfileToGroup(group.id, JSON.parse(raw) as UserProfile)
     handleGroupSelect(group.id, group.code)
     setTimeout(() => window.location.reload(), 1200)
     return { code: group.code }
   }
 
+  // ── Auth gate ─────────────────────────────────────────────────────────────
+  // Show a loading splash while we check for an existing session
+  if (authLoading) {
+    return (
+      <div className={styles.splash}>
+        <div className={styles.splashIcon}><UtensilsCrossed size={32} /></div>
+      </div>
+    )
+  }
+
+  // If Supabase is configured and the user isn't logged in, show the auth screen
+  if (supabase && !authUserId) {
+    return (
+      <>
+        {installBanner}
+        <AuthScreen onSignedIn={setAuthUserId} />
+      </>
+    )
+  }
+
   // ── Routing ──────────────────────────────────────────────────────────────
   if (groupId === 'solo') {
     return (
       <SoloApp
+        authUserId={authUserId}
         installBanner={installBanner}
         onSwitchGroup={handleLeaveGroup}
         onJoinGroup={handleJoinGroup}
         onCreateGroup={handleCreateGroup}
+        onSignOut={handleSignOut}
       />
     )
   }
 
   return (
     <GroupApp
+      authUserId={authUserId}
       groupId={groupId}
       installBanner={installBanner}
       onSwitchGroup={handleLeaveGroup}
       onJoinGroup={handleJoinGroup}
       onCreateGroup={handleCreateGroup}
+      onSignOut={handleSignOut}
     />
   )
 }
@@ -155,14 +212,16 @@ export default function App() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface SoloAppProps {
+  authUserId: string | null
   installBanner: React.ReactNode
   onSwitchGroup: () => void
   onJoinGroup: (code: string) => Promise<string | null>
   onCreateGroup: (name: string) => Promise<{ code: string } | null>
+  onSignOut: () => void
 }
 
-function SoloApp({ installBanner, onSwitchGroup, onJoinGroup, onCreateGroup }: SoloAppProps) {
-  const myProfile   = useMyProfile()
+function SoloApp({ authUserId, installBanner, onSwitchGroup, onJoinGroup, onCreateGroup, onSignOut }: SoloAppProps) {
+  const myProfile   = useMyProfile(authUserId)
   const recipeStore = useRecipes()
 
   // First run — no profile yet
@@ -183,6 +242,7 @@ function SoloApp({ installBanner, onSwitchGroup, onJoinGroup, onCreateGroup }: S
       onJoinGroup={onJoinGroup}
       onCreateGroup={onCreateGroup}
       onLeaveGroup={onSwitchGroup}
+      onSignOut={onSignOut}
       allProfiles={[myProfile.profile]}
       activeProfileId={myProfile.profile.id}
       onSaveProfileData={myProfile.saveProfileData}
@@ -198,15 +258,17 @@ function SoloApp({ installBanner, onSwitchGroup, onJoinGroup, onCreateGroup }: S
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface GroupAppProps {
+  authUserId: string | null
   groupId: string
   installBanner: React.ReactNode
   onSwitchGroup: () => void
   onJoinGroup: (code: string) => Promise<string | null>
   onCreateGroup: (name: string) => Promise<{ code: string } | null>
+  onSignOut: () => void
 }
 
-function GroupApp({ groupId, installBanner, onSwitchGroup, onJoinGroup, onCreateGroup }: GroupAppProps) {
-  const myProfile    = useMyProfile()
+function GroupApp({ authUserId, groupId, installBanner, onSwitchGroup, onJoinGroup, onCreateGroup, onSignOut }: GroupAppProps) {
+  const myProfile    = useMyProfile(authUserId)
   const memberStore  = useGroupProfiles(groupId)   // all group members (for View Members)
   const groupCode    = localStorage.getItem('macromenu_group_code') ?? ''
 
@@ -240,11 +302,11 @@ function GroupApp({ groupId, installBanner, onSwitchGroup, onJoinGroup, onCreate
       onJoinGroup={onJoinGroup}
       onCreateGroup={onCreateGroup}
       onLeaveGroup={onSwitchGroup}
+      onSignOut={onSignOut}
       allProfiles={memberStore.profiles}
       activeProfileId={myProfile.profile.id}
       onSaveProfileData={(data) => {
         myProfile.saveProfileData(data)
-        // Keep Supabase in sync with the updated goals
         upsertProfileToGroup(groupId, { ...myProfile.profile!, profileData: data })
       }}
       onUpdateIdentity={(name, avatar) => {
@@ -273,6 +335,7 @@ interface MainAppProps {
   onJoinGroup: (code: string) => Promise<string | null>
   onCreateGroup: (name: string) => Promise<{ code: string } | null>
   onLeaveGroup: () => void
+  onSignOut: () => void
   onSaveProfileData: (data: ProfileData) => void
   onUpdateIdentity: (name: string, avatar: string | null) => void
   onToggleFavorite: (recipeId: string) => void
@@ -285,7 +348,7 @@ interface MainAppProps {
 function MainApp({
   recipes, addRecipe, updateRecipe, deleteRecipe,
   activeProfile, installBanner,
-  onJoinGroup, onCreateGroup, onLeaveGroup,
+  onJoinGroup, onCreateGroup, onLeaveGroup, onSignOut,
   onSaveProfileData, onUpdateIdentity, onToggleFavorite,
   favorites, allProfiles, activeProfileId, groupCode,
 }: MainAppProps) {
@@ -608,6 +671,7 @@ function MainApp({
           onImport={handleImport}
           onCheckUpdate={handleCheckUpdate}
           onLeaveGroup={onLeaveGroup}
+          onSignOut={onSignOut}
           onViewMembers={() => setShowMembers(true)}
           onClose={() => setShowSettings(false)}
         />

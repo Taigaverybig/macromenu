@@ -44,6 +44,25 @@
 }
 .backupBtn:hover { background: #2a2a2a; color: #fff; }
 
+/* ── Auth loading splash ─────────────────────────────────────── */
+.splash {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0d0d1a;
+}
+.splashIcon {
+  width: 64px; height: 64px;
+  background: #e53e3e; border-radius: 18px;
+  display: flex; align-items: center; justify-content: center; color: #fff;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.7; transform: scale(0.95); }
+}
+
 .spinning {
   animation: spin 1s linear infinite;
 }

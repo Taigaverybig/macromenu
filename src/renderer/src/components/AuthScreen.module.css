@@ -1,0 +1,168 @@
+.page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #0d0d1a;
+  padding: 2rem 1.5rem;
+  gap: 1rem;
+}
+
+/* ── Logo ────────────────────────────────────────────────────────────────── */
+.logoWrap {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
+}
+
+.logoIcon {
+  width: 52px;
+  height: 52px;
+  background: #e53e3e;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+
+.logoText {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: 0.5px;
+}
+
+/* ── Card ────────────────────────────────────────────────────────────────── */
+.card {
+  width: 100%;
+  max-width: 380px;
+  background: #1a1a2e;
+  border-radius: 1.25rem;
+  overflow: hidden;
+}
+
+/* ── Tabs ────────────────────────────────────────────────────────────────── */
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tab {
+  padding: 0.875rem;
+  background: none;
+  border: none;
+  color: #6b7280;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.tab:hover { color: #d1d5db; }
+
+.tabActive {
+  padding: 0.875rem;
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  border-bottom: 2px solid #e53e3e;
+}
+
+/* ── Form ────────────────────────────────────────────────────────────────── */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.5rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #9ca3af;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.input {
+  width: 100%;
+  padding: 0.75rem 0.875rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.625rem;
+  color: #fff;
+  font-size: 0.95rem;
+  outline: none;
+  box-sizing: border-box;
+}
+.input:focus { border-color: #e53e3e; }
+.input::placeholder { color: #4b5563; }
+
+/* Password row (input + eye button) */
+.pwRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.pwRow .input { padding-right: 2.75rem; width: 100%; }
+
+.eyeBtn {
+  position: absolute;
+  right: 0.75rem;
+  background: none;
+  border: none;
+  color: #6b7280;
+  cursor: pointer;
+  padding: 0.25rem;
+  display: flex;
+  align-items: center;
+}
+.eyeBtn:hover { color: #d1d5db; }
+
+/* ── Error ───────────────────────────────────────────────────────────────── */
+.error {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  color: #f87171;
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+/* ── Submit ──────────────────────────────────────────────────────────────── */
+.submitBtn {
+  width: 100%;
+  padding: 0.875rem;
+  background: #e53e3e;
+  color: #fff;
+  border: none;
+  border-radius: 0.75rem;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+  margin-top: 0.25rem;
+}
+.submitBtn:hover:not(:disabled) { background: #c53030; }
+.submitBtn:disabled { opacity: 0.5; cursor: default; }
+
+/* ── Security hint ───────────────────────────────────────────────────────── */
+.hint {
+  font-size: 0.75rem;
+  color: #4b5563;
+  text-align: center;
+  margin: 0;
+}

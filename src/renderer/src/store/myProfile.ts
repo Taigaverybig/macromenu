@@ -1,92 +1,142 @@
 /**
- * myProfile — single profile per device.
+ * useMyProfile — single profile per user.
  *
- * Each device has exactly one identity stored in localStorage under
- * 'macromenu_my_profile'. This profile is used in both solo and group mode.
+ * When authUserId is provided (Supabase Auth is configured and user is logged in):
+ *   - Profile is loaded from the Supabase `user_profiles` table
+ *   - localStorage is used as an offline cache so the app works without internet
+ *   - All mutations (name, avatar, goals, favorites) sync to Supabase immediately
+ *   - Logging in on a second device loads the same profile automatically
  *
- * Migration: if the old multi-profile array exists, the first entry is
- * automatically promoted so existing users don't lose their data.
+ * When authUserId is null (Supabase not available):
+ *   - Falls back to localStorage only (solo/offline mode)
  */
-import { useState } from 'react'
-import { v4 as uuidv4 } from 'uuid'
+import { useState, useEffect } from 'react'
 import { UserProfile, ProfileData } from '../types'
+import { supabase } from './supabase'
 
-const LS_KEY = 'macromenu_my_profile'
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
-/** Read and auto-migrate from the old multi-profile format if needed. */
-function loadProfile(): UserProfile | null {
+/** Returns the localStorage key for a given user (or the legacy key for offline). */
+function cacheKey(authUserId: string | null) {
+  return authUserId ? `macromenu_profile_${authUserId}` : 'macromenu_my_profile'
+}
+
+/** Load profile from localStorage, with a fallback to the old single-profile key. */
+function loadCached(key: string): UserProfile | null {
   try {
-    const raw = localStorage.getItem(LS_KEY)
+    const raw = localStorage.getItem(key)
     if (raw) return JSON.parse(raw) as UserProfile
 
-    // ── Migration from old format ────────────────────────────────────────────
-    const oldRaw = localStorage.getItem('macromenu_profiles')
-    if (oldRaw) {
-      const profiles = JSON.parse(oldRaw) as UserProfile[]
-      if (profiles.length > 0) {
-        const migrated = profiles[0]
-        localStorage.setItem(LS_KEY, JSON.stringify(migrated))
-        return migrated
-      }
+    // Legacy: migrate from the old format if this is a returning user
+    const legacy = localStorage.getItem('macromenu_my_profile')
+    if (legacy) {
+      const p = JSON.parse(legacy) as UserProfile
+      localStorage.setItem(key, legacy)   // copy under the new key
+      return p
     }
-  } catch { /* ignore */ }
+  } catch { /* ignore parse errors */ }
   return null
 }
 
-function persist(p: UserProfile) {
-  localStorage.setItem(LS_KEY, JSON.stringify(p))
+/** Save profile to localStorage cache. */
+function writeCache(key: string, p: UserProfile) {
+  localStorage.setItem(key, JSON.stringify(p))
 }
 
-export function useMyProfile() {
-  const [profile, setProfile] = useState<UserProfile | null>(loadProfile)
+/** Convert a Supabase `user_profiles` row to a UserProfile object. */
+function rowToProfile(id: string, row: Record<string, unknown>): UserProfile {
+  return {
+    id,
+    name:        (row.name as string) || '',
+    avatar:      (row.avatar as string | null) ?? null,
+    profileData: (row.profile_data as ProfileData | null) ?? null,
+    favorites:   (row.favorites as string[]) ?? [],
+    createdAt:   (row.created_at as string) ?? new Date().toISOString(),
+  }
+}
 
-  /** First-run: create the profile (called from SetupProfile). */
+// ── Hook ──────────────────────────────────────────────────────────────────────
+
+export function useMyProfile(authUserId: string | null) {
+  const key = cacheKey(authUserId)
+
+  // Use cached profile for instant load, then update from Supabase
+  const [profile,        setProfileState] = useState<UserProfile | null>(() => loadCached(key))
+  const [profileLoading, setProfileLoading] = useState(Boolean(authUserId && supabase))
+
+  // Fetch the authoritative profile from Supabase on login / device change
+  useEffect(() => {
+    if (!authUserId || !supabase) { setProfileLoading(false); return }
+
+    supabase
+      .from('user_profiles')
+      .select('*')
+      .eq('id', authUserId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) {
+          const p = rowToProfile(authUserId, data)
+          writeCache(key, p)
+          setProfileState(p)
+        }
+        setProfileLoading(false)
+      })
+  }, [authUserId])
+
+  // ── Internal save: updates state, cache, and Supabase atomically ──────────
+
+  function save(p: UserProfile) {
+    writeCache(key, p)
+    setProfileState(p)
+
+    if (authUserId && supabase) {
+      supabase.from('user_profiles').upsert({
+        id:           p.id,
+        name:         p.name,
+        avatar:       p.avatar,
+        profile_data: p.profileData,
+        favorites:    p.favorites,
+        updated_at:   new Date().toISOString(),
+      })
+    }
+  }
+
+  // ── Public mutators ───────────────────────────────────────────────────────
+
+  /** First-run: create the profile (called from SetupProfile screen). */
   function createProfile(name: string, avatar: string | null): UserProfile {
     const p: UserProfile = {
-      id: uuidv4(),
+      id:          authUserId ?? crypto.randomUUID(),
       name,
       avatar,
       profileData: null,
-      favorites: [],
-      createdAt: new Date().toISOString(),
+      favorites:   [],
+      createdAt:   new Date().toISOString(),
     }
-    persist(p)
-    setProfile(p)
+    save(p)
     return p
   }
 
-  /** Update name and/or avatar. */
+  /** Update display name and/or avatar photo. */
   function updateIdentity(name: string, avatar: string | null) {
-    setProfile(prev => {
-      if (!prev) return prev
-      const updated = { ...prev, name, avatar }
-      persist(updated)
-      return updated
-    })
+    if (!profile) return
+    save({ ...profile, name, avatar })
   }
 
   /** Save fitness goals from the Profile modal. */
   function saveProfileData(data: ProfileData) {
-    setProfile(prev => {
-      if (!prev) return prev
-      const updated = { ...prev, profileData: data }
-      persist(updated)
-      return updated
-    })
+    if (!profile) return
+    save({ ...profile, profileData: data })
   }
 
-  /** Toggle a recipe in/out of favorites. */
+  /** Toggle a recipe in/out of this user's favorites list. */
   function toggleFavorite(recipeId: string) {
-    setProfile(prev => {
-      if (!prev) return prev
-      const favorites = prev.favorites.includes(recipeId)
-        ? prev.favorites.filter(id => id !== recipeId)
-        : [...prev.favorites, recipeId]
-      const updated = { ...prev, favorites }
-      persist(updated)
-      return updated
-    })
+    if (!profile) return
+    const favorites = profile.favorites.includes(recipeId)
+      ? profile.favorites.filter(id => id !== recipeId)
+      : [...profile.favorites, recipeId]
+    save({ ...profile, favorites })
   }
 
-  return { profile, createProfile, updateIdentity, saveProfileData, toggleFavorite }
+  return { profile, profileLoading, createProfile, updateIdentity, saveProfileData, toggleFavorite }
 }
