@@ -12,9 +12,10 @@ A complete walkthrough of how MacroMenu is built, how its features work, and how
 6. [The three storage modes](#6-the-three-storage-modes)
 7. [Feature guides](#7-feature-guides)
 8. [Recently added: one-time account setup](#8-recently-added-one-time-account-setup)
-9. [Environment variables](#9-environment-variables)
-10. [Supabase schema reference](#10-supabase-schema-reference)
-11. [Running & building](#11-running--building)
+9. [Recently added: Groups v2 — roles, slots & join requests](#9-recently-added-groups-v2--roles-slots--join-requests)
+10. [Environment variables](#10-environment-variables)
+11. [Supabase schema reference](#11-supabase-schema-reference)
+12. [Running & building](#12-running--building)
 
 ---
 
@@ -69,10 +70,10 @@ macromenu/
 │     │  ├─ AuthScreen.tsx      Email/password sign in & sign up (Supabase Auth)
 │     │  ├─ SetupProfile.tsx    First-run "Who are you?" name/avatar form
 │     │  ├─ ProfileSelect.tsx   Legacy multi-profile picker — no longer wired into App.tsx
-│     │  ├─ Profile.tsx         Edit identity + fitness goals + join/create group
+│     │  ├─ Profile.tsx         Edit identity + fitness goals (no longer handles groups — see GroupPage)
 │     │  ├─ Settings.tsx        Settings modal: edit profile, backup, updates, sign out
-│     │  ├─ GroupSelect.tsx     (legacy) create/join/solo picker, superseded by Profile.tsx's group section
-│     │  ├─ GroupMembers.tsx    Modal listing every group member + their macro targets
+│     │  ├─ GroupSelect.tsx     (legacy) create/join/solo picker, superseded by GroupPage.tsx
+│     │  ├─ GroupPage.tsx       Full-screen group ("clan") management — see §9
 │     │  ├─ MenuCard.tsx        Recipe card (grid view)
 │     │  ├─ RecipeDetail.tsx    Full recipe view modal
 │     │  ├─ RecipeForm.tsx      Add/edit recipe form, with USDA ingredient search
@@ -85,12 +86,15 @@ macromenu/
 │        ├─ profile.ts          Legacy single-ProfileData localStorage hook — unused
 │        ├─ userProfiles.ts     Legacy multi-profile hook (device-local) — unused by App.tsx
 │        ├─ recipes.ts          Solo-mode recipes (Electron API or localStorage)
-│        ├─ groupStore.ts       Group mode: Supabase-backed recipes + profiles + realtime
+│        ├─ groupStore.ts       Group mode: Supabase-backed recipe sync + realtime
+│        ├─ groupAdmin.ts       Group mode: membership, roles, join requests — see §9
 │        ├─ savedRecipes.ts     "Saved" collection (localStorage solo / Supabase group)
 │        └─ recommendedRecipes.ts  Spoonacular-powered recommendations, 7-day cache
+├─ supabase/
+│  └─ groups_v2.sql             Full schema/RLS/RPC functions for the Groups v2 system — see §9, §11
 ```
 
-A few files (`ProfileSelect.tsx`, `GroupSelect.tsx`, `profile.ts`, `userProfiles.ts`, `SplashScreen.tsx`) are **not imported by `App.tsx`** — they're earlier iterations of features that were later replaced (multi-profile-per-device → one account-linked profile; a dedicated group-picker screen → group actions folded into the Profile modal). They still compile and are harmless, but if you're looking for "the real thing," `App.tsx`'s import list is the source of truth for what's actually wired up.
+A few files (`ProfileSelect.tsx`, `GroupSelect.tsx`, `profile.ts`, `userProfiles.ts`, `SplashScreen.tsx`) are **not imported by `App.tsx`** — they're earlier iterations of features that were later replaced (multi-profile-per-device → one account-linked profile; a dedicated group-picker screen → group actions eventually landing in `GroupPage.tsx`, see §9). They still compile and are harmless, but if you're looking for "the real thing," `App.tsx`'s import list is the source of truth for what's actually wired up.
 
 ## 5. Data model
 
@@ -100,7 +104,9 @@ All shared shapes live in [`types/index.ts`](src/renderer/src/types/index.ts):
 - **`Ingredient`** — per-ingredient amount/unit/macros, populated either manually or via the USDA search-and-fill in `RecipeForm.tsx`.
 - **`UserProfile`** — `id`, `name`, `avatar` (base64 data URI), `profileData` (fitness inputs), `favorites` (recipe IDs).
 - **`ProfileData`** — the raw inputs to the BMR/TDEE calculator: gender, age, height, current weight/body-fat, goal weight/body-fat, timeframe, activity level.
-- **`Group`** — `id`, 6-character `code`, `name`.
+- **`Group`** — `id`, 6-character `code`, `name`, `description`, `maxMembers` (slot cap, `null` = unlimited), `leaderId`.
+- **`GroupMember`** — a `UserProfile` plus `role` (`'leader' | 'co_leader' | 'member'`) and `joinedAt`.
+- **`JoinRequest`** — a pending/resolved request to join a group: `groupId`, `userId`, `status`, timestamps, plus denormalized `name`/`avatar` for display.
 
 ## 6. The three storage modes
 
@@ -116,10 +122,9 @@ When Supabase env vars are set, `AuthScreen.tsx` gates the app behind email/pass
 - Recipes still use the plain solo `recipes.ts` store (Electron API / localStorage) — recipes are **not** account-synced in solo mode, only the profile is.
 
 ### C. Group mode
-Set once a user creates or joins a group (a `groups` row + 6-char invite code). `groupId` (a UUID, or the literal string `'solo'`) is cached in `localStorage['macromenu_group_id']`. In this mode:
+Set once a user creates, or is *accepted into*, a group (a `groups` row + 6-char invite code — see §9, every group requires approval to join). `groupId` (a UUID, or the literal string `'solo'`) is cached in `localStorage['macromenu_group_id']`. In this mode:
 - Recipes come from [`groupStore.ts`](src/renderer/src/store/groupStore.ts)'s `useGroupRecipes`, backed by a Supabase `recipes` table, live-synced via Supabase Realtime subscriptions (`postgres_changes`) so every member sees adds/edits/deletes instantly.
-- All group members' profiles are visible via `useGroupProfiles` (used by the "View Members" modal to show everyone's macro targets).
-- The user's own identity is still the account profile from `myProfile.ts`; it's additionally upserted into the group's `profiles` table (`upsertProfileToGroup`) so other members can see it.
+- Membership, roles, and requests come from [`groupAdmin.ts`](src/renderer/src/store/groupAdmin.ts)'s `useGroupMembership` — see §9. The user's own identity is still the account profile from `myProfile.ts`; group membership only stores a role, and display info (name/avatar/goals) is looked up live from `user_profiles` — there's no separate group-scoped profile copy to keep in sync anymore.
 
 `App.tsx` picks between `SoloApp` and `GroupApp` purely based on `groupId`, and both ultimately render the same `MainApp` with different data sources plugged in as props — that's why recipe filtering, the tray, favorites, etc. all look and behave identically regardless of mode.
 
@@ -147,13 +152,13 @@ Powered by Spoonacular (`recommendedRecipes.ts`). On first load it fires 9 paral
 - A **daily calorie target** that bridges current → goal weight/body-fat over the chosen timeframe, using ~7700 kcal/kg for fat tissue and ~2500 kcal/kg for lean tissue, floored at 1200 kcal/day
 - **Protein** at 2.2 g/kg of lean mass, **fat** at 25% of calories, **carbs** filling the remainder
 
-The same calculation is duplicated in `GroupMembers.tsx` (so it can show every member's targets without needing each member's browser to compute and store them).
+This used to be duplicated in a `GroupMembers.tsx` modal so every member's targets could be shown at a glance; that modal was retired when the Groups page (§9) took over member management — `GroupPage.tsx`'s Members tab shows names/roles, not macro targets, so each member still checks their own goals via the Profile modal.
 
-### Groups: create, join, share
-From the Profile modal's "Group Sharing" section: **Create** generates a random 6-character code (`generateCode()` in `groupStore.ts`) and a `groups` row; **Join** looks up a group by that code. Either action calls `handleGroupSelect` in `App.tsx`, which stores the group UUID + code in `localStorage` and reloads into `GroupApp`. Leaving a group just resets `macromenu_group_id` back to `'solo'`.
+### Groups: the "Groups" page
+Reachable via the header's Groups button (a `Users` icon, badged with a pending-request count for leaders/co-leaders). Create a group, or request to join one by code and wait for approval — see §9 for the full roles/requests system this replaced the old one-tab "Group Sharing" section with.
 
 ### Settings menu
-`Settings.tsx` — reachable via the gear icon in the header — houses: **Edit Profile** (opens the Profile modal — see §8), group actions (view members / copy invite code / leave group, group mode only), backup/restore (exports/imports recipes + profiles as a JSON file, solo mode's "portable data" story since group data already lives in Supabase), a service-worker update check, and Sign Out.
+`Settings.tsx` — reachable via the gear icon in the header — houses: **Edit Profile** (opens the Profile modal — see §8), backup/restore (exports/imports recipes + profiles as a JSON file, solo mode's "portable data" story since group data already lives in Supabase), a service-worker update check, and Sign Out. Group management (members, requests, roles, leaving/deleting a group) lives entirely in the Groups page now, not here — see §9.
 
 ### Account / Auth
 `AuthScreen.tsx` handles Supabase email/password sign-up and sign-in. See §8 for the specific bug that used to make this misbehave and how it's fixed now.
@@ -171,7 +176,26 @@ From the Profile modal's "Group Sharing" section: **Create** generates a random 
 
 **Net result:** "Who are you?" now shows once per real account, ever. Editing your identity afterward happens through Settings → Edit Profile.
 
-## 9. Environment variables
+## 9. Recently added: Groups v2 — roles, slots & join requests
+
+**The ask.** Upgrade Group mode from "everyone who has the code is an equal member" into a Clash-Royale-clan-style system: a dedicated full-page Groups screen, private groups that require the leader's (or a co-leader's) approval to join, an optional member slot cap, and roles — leader (creator), co-leader (promoted by the leader), member.
+
+**Why the old `profiles` table had to go.** The original group-membership table used the account's own id as its primary key. That meant a user could only ever have *one* row in `profiles` at a time — joining a second group silently overwrote the first group's row. Harmless when every member was equal, but incompatible with real per-group roles. It's been dropped and replaced by `group_members` (one row per `(group, user)`, carrying a `role`), joined against the existing `user_profiles` table for display info, so there's no group-scoped copy of name/avatar/goals to keep in sync anymore.
+
+**How join requests work.** There's no "public, instant-join" tier — every group requires the invite code *and* approval. `request_to_join_group` (a Postgres function) resolves the code to a group and inserts a `group_join_requests` row; a leader/co-leader calls `accept_join_request` or `decline_join_request`. Accepting checks the slot cap and inserts the `group_members` row atomically, so two simultaneous accepts can't overfill a capped group.
+
+**Why privileged actions are Postgres functions, not client table writes.** `groups`/`group_members`/`group_join_requests` have almost no direct insert/update RLS policies — accept/decline, promote/demote, kick, transfer leadership, edit settings, and delete all go through `security definer` functions (see [`supabase/groups_v2.sql`](supabase/groups_v2.sql)) that check the caller's role via `group_members` before acting. A client-side "only show the button if you're the leader" check is just UI — the database is what actually enforces it here.
+
+**What changed in code:**
+- [`store/groupAdmin.ts`](src/renderer/src/store/groupAdmin.ts) — `useGroupMembership(groupId, authUserId)` loads the current group, its members (with roles), pending requests (if you're an admin), and your own outstanding requests (for the "no group yet" view); all three stay live via realtime subscriptions on `group_members`/`group_join_requests`. Every mutation (`createGroup`, `requestToJoin`, `acceptRequest`, `promote`, `kick`, `transferLeadership`, `updateSettings`, `deleteGroup`, `leaveGroup`, …) is a thin `supabase.rpc(...)` wrapper.
+- [`components/GroupPage.tsx`](src/renderer/src/components/GroupPage.tsx) — the full-screen page itself, opened from the new Groups button in the header (badged with a pending-request count when you're an admin). Two states: a landing view (create/join + your request status) when you're not in a group, and Overview/Members/Requests/Settings tabs when you are, with buttons conditionally rendered based on your role.
+- `groupStore.ts` was trimmed down to just `useGroupRecipes` — recipe sync didn't change.
+- `Profile.tsx`'s old "Group Sharing" tab and `Settings.tsx`'s old "Group" section (View Members / Copy Code / Leave Group) were removed — all superseded by the Groups page.
+- The old `GroupMembers.tsx` modal was deleted; its "member + their macro targets" view didn't carry over role information, so the Members tab in `GroupPage.tsx` replaces it with names/roles instead.
+
+**Setup required:** run [`supabase/groups_v2.sql`](supabase/groups_v2.sql) once in the Supabase SQL editor before using Group mode again — it drops the old `profiles` table and creates everything Groups v2 needs. See §11 for what it contains.
+
+## 10. Environment variables
 
 Copy `.env.example` to `.env` (see [`.env.example`](.env.example)):
 
@@ -183,9 +207,9 @@ Copy `.env.example` to `.env` (see [`.env.example`](.env.example)):
 
 `VITE_*` variants are the browser-bundled copies (used when building for the web/PWA, since Vite only exposes `VITE_`-prefixed vars to client code); the non-prefixed ones are read server-side by the Electron main process so the key never ships in the bundle.
 
-## 10. Supabase schema reference
+## 11. Supabase schema reference
 
-Only needed if you're wiring up Supabase. Two groups of tables:
+Only needed if you're wiring up Supabase. Three groups of tables:
 
 **Account tables** (§6-B, solo mode with login) — inferred from the columns `myProfile.ts` reads/writes; the important part is the RLS policy being keyed to `auth.uid()`, which is exactly what §8's bug hinges on:
 
@@ -210,7 +234,14 @@ create policy "update_own_profile" on public.user_profiles
   for update using (auth.uid() = id);
 ```
 
-**Group tables** (§6-C) — documented directly in [`groupStore.ts`](src/renderer/src/store/groupStore.ts)'s header comment: `groups`, `profiles`, `recipes`, all with open (`using (true)`) RLS since the invite code itself is the access control, plus realtime enabled on `recipes`/`profiles`. A `saved_recipes` table (used by `savedRecipes.ts`) follows the same "open" pattern:
+**Group membership/recipe tables** (§6-C, §9) — the original `groups`/`recipes` tables (from `groupStore.ts`'s original schema, since replaced) plus everything Groups v2 needs are all defined in [`supabase/groups_v2.sql`](supabase/groups_v2.sql), which **is** checked into the repo — run it once in the Supabase SQL editor. It:
+- Drops the old flat `profiles` table.
+- Adds `leader_id`/`description`/`max_members` columns to `groups`.
+- Creates `group_members` (one row per `(group, user)`, with a `role`) and `group_join_requests` (the pending-approval queue).
+- Locks `groups`/`group_members`/`group_join_requests`/`recipes` down with RLS policies keyed on actual group membership (`auth.uid()` via `group_members`), replacing the old fully-open `using (true)` policies.
+- Defines every RPC function referenced by `groupAdmin.ts` (`create_group`, `request_to_join_group`, `accept_join_request`, `kick_member`, `transfer_leadership`, …) as `security definer`, and enables realtime on `group_members`/`group_join_requests`.
+
+**`saved_recipes` table** (used by `savedRecipes.ts`) — inferred from the columns the code reads/writes, not checked in as a migration:
 
 ```sql
 create table public.saved_recipes (
@@ -229,9 +260,9 @@ create policy "open_saved_recipes" on public.saved_recipes for all using (true) 
 alter publication supabase_realtime add table public.saved_recipes;
 ```
 
-> These `saved_recipes`/`user_profiles` definitions aren't checked into the repo as migration files (there's no `*.sql` anywhere in the project) — they're reconstructed here from what the code reads and writes, so treat them as a starting point and adjust to whatever you actually provisioned in your Supabase dashboard.
+> The `saved_recipes`/`user_profiles` definitions above aren't checked into the repo as migration files — they're reconstructed here from what the code reads and writes, so treat them as a starting point and adjust to whatever you actually provisioned in your Supabase dashboard. `groups_v2.sql` is the one schema file that *is* authoritative and versioned.
 
-## 11. Running & building
+## 12. Running & building
 
 ```bash
 npm install

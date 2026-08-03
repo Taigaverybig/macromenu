@@ -33,7 +33,28 @@ export interface Group {
   id: string
   code: string       // 6-character invite code (e.g. "ABCD12")
   name: string
-  createdAt: string
+  description: string
+  maxMembers: number | null   // null = unlimited
+  leaderId: string
+}
+
+export type GroupRole = 'leader' | 'co_leader' | 'member'
+
+export interface GroupMember extends UserProfile {
+  role: GroupRole
+  joinedAt: string
+}
+
+export interface JoinRequest {
+  id: string
+  groupId: string
+  userId: string
+  status: 'pending' | 'accepted' | 'declined' | 'cancelled'
+  requestedAt: string
+  resolvedAt: string | null
+  // Denormalized so the UI can show who's asking without a second round-trip
+  name: string
+  avatar: string | null
 }
 
 export type Category = 'All' | 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack' | 'Dessert' | 'Drink'

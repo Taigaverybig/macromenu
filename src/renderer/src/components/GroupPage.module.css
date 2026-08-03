@@ -1,0 +1,307 @@
+/* ── Full-screen overlay ─────────────────────────────────────────────────── */
+.page {
+  position: fixed;
+  inset: 0;
+  background: #121218;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Header ──────────────────────────────────────────────────────────────── */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #fff;
+  margin: 0;
+}
+
+.closeBtn {
+  background: none;
+  border: none;
+  color: #9ca3af;
+  cursor: pointer;
+  padding: 0.35rem;
+  display: flex;
+  align-items: center;
+  border-radius: 0.5rem;
+}
+.closeBtn:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+
+.body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.25rem;
+  max-width: 640px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+/* ── Tabs ────────────────────────────────────────────────────────────────── */
+.tabs {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 1.25rem;
+  overflow-x: auto;
+}
+
+.tab {
+  position: relative;
+  padding: 0.55rem 1rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.65rem;
+  color: #9ca3af;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+.tab:hover { color: #d1d5db; }
+.tabActive { background: #dc2626; border-color: #dc2626; color: #fff; }
+
+.tabBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  margin-left: 0.35rem;
+  background: #fff;
+  color: #dc2626;
+  border-radius: 9999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+}
+.tabActive .tabBadge { background: #fff; color: #dc2626; }
+
+/* ── Cards / sections ────────────────────────────────────────────────────── */
+.card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1rem;
+  padding: 1.1rem;
+  margin-bottom: 1rem;
+}
+
+.sectionTitle {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin: 0 0 0.6rem;
+}
+
+/* ── Overview ────────────────────────────────────────────────────────────── */
+.groupName { font-size: 1.3rem; font-weight: 800; color: #fff; margin: 0 0 0.3rem; }
+.groupDesc { font-size: 0.9rem; color: #9ca3af; margin: 0 0 1rem; white-space: pre-wrap; }
+
+.codeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 0.75rem;
+  padding: 0.7rem 1rem;
+  margin-bottom: 0.75rem;
+}
+.codeValue {
+  font-family: 'Courier New', monospace;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: #fff;
+}
+.copyBtn {
+  background: rgba(255, 255, 255, 0.08);
+  border: none;
+  color: #d1d5db;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.copyBtn:hover { background: rgba(255, 255, 255, 0.14); }
+
+.slotsRow { font-size: 0.85rem; color: #9ca3af; }
+.slotsFull { color: #f87171; font-weight: 700; }
+
+/* ── Members list ────────────────────────────────────────────────────────── */
+.memberRow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.memberRow:last-child { border-bottom: none; }
+
+.avatar {
+  width: 40px; height: 40px;
+  border-radius: 9999px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: #2a2a2a;
+  display: flex; align-items: center; justify-content: center;
+}
+.avatarImg { width: 100%; height: 100%; object-fit: cover; }
+.avatarInitial { color: #d1d5db; font-weight: 700; }
+
+.memberInfo { flex: 1; min-width: 0; }
+.memberNameRow { display: flex; align-items: center; gap: 0.4rem; }
+.memberName { color: #f3f4f6; font-weight: 600; font-size: 0.9rem; }
+.youTag {
+  font-size: 0.65rem; font-weight: 700; color: #9ca3af;
+  background: rgba(255, 255, 255, 0.08); border-radius: 9999px; padding: 1px 7px;
+}
+
+.roleBadge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+.roleLeader   { background: rgba(250, 204, 21, 0.15); color: #facc15; }
+.roleCoLeader { background: rgba(96, 165, 250, 0.15); color: #60a5fa; }
+.roleMember   { background: rgba(255, 255, 255, 0.08); color: #9ca3af; }
+
+.memberActions { display: flex; gap: 0.4rem; flex-shrink: 0; }
+
+.smallBtn {
+  background: rgba(255, 255, 255, 0.07);
+  border: none;
+  color: #d1d5db;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.smallBtn:hover { background: rgba(255, 255, 255, 0.13); }
+.smallBtnDanger { color: #f87171; }
+.smallBtnDanger:hover { background: rgba(239, 68, 68, 0.14); }
+
+.empty { color: #6b7280; font-size: 0.85rem; text-align: center; padding: 1.5rem 0; }
+
+/* ── Requests ─────────────────────────────────────────────────────────────── */
+.requestRow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.requestRow:last-child { border-bottom: none; }
+
+.requestActions { display: flex; gap: 0.5rem; flex-shrink: 0; }
+
+.acceptBtn {
+  background: #16a34a; color: #fff; border: none;
+  padding: 0.4rem 0.75rem; border-radius: 0.5rem; font-size: 0.78rem; font-weight: 700; cursor: pointer;
+}
+.acceptBtn:hover { background: #15803d; }
+.declineBtn {
+  background: rgba(255, 255, 255, 0.08); color: #d1d5db; border: none;
+  padding: 0.4rem 0.75rem; border-radius: 0.5rem; font-size: 0.78rem; font-weight: 700; cursor: pointer;
+}
+.declineBtn:hover { background: rgba(255, 255, 255, 0.14); }
+
+/* ── Forms (create/join/settings) ────────────────────────────────────────── */
+.field { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.85rem; }
+.label { font-size: 0.78rem; font-weight: 600; color: #9ca3af; }
+.input, .textarea {
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.6rem;
+  color: #fff;
+  font-size: 0.9rem;
+  outline: none;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+.input:focus, .textarea:focus { border-color: #dc2626; }
+.input::placeholder, .textarea::placeholder { color: #4b5563; }
+.textarea { resize: vertical; min-height: 70px; }
+
+.codeInput {
+  text-align: center;
+  font-family: 'Courier New', monospace;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+.primaryBtn {
+  width: 100%;
+  padding: 0.8rem;
+  background: #dc2626;
+  color: #fff;
+  border: none;
+  border-radius: 0.7rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.primaryBtn:hover:not(:disabled) { background: #ef4444; }
+.primaryBtn:disabled { opacity: 0.5; cursor: default; }
+
+.dangerBtn {
+  width: 100%;
+  padding: 0.8rem;
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 0.7rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dangerBtn:hover { background: rgba(239, 68, 68, 0.2); }
+
+.errorMsg { font-size: 0.8rem; color: #f87171; margin: -0.3rem 0 0.6rem; }
+.hintMsg { font-size: 0.8rem; color: #6b7280; margin: -0.3rem 0 0.6rem; }
+
+/* ── Landing view (no active group) ──────────────────────────────────────── */
+.landingTabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+.landingTab {
+  flex: 1;
+  padding: 0.6rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.65rem;
+  color: #9ca3af;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.landingTabActive { background: #dc2626; border-color: #dc2626; color: #fff; }
+
+.statusCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.statusText { font-size: 0.88rem; color: #d1d5db; }
+.statusPending { color: #facc15; font-weight: 700; }
+.statusAccepted { color: #4ade80; font-weight: 700; }
+.statusDeclined { color: #f87171; font-weight: 700; }
