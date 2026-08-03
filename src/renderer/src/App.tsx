@@ -875,6 +875,7 @@ function MainApp({
           onLeaveGroup={onLeaveGroup}
           onSignOut={onSignOut}
           onViewMembers={() => setShowMembers(true)}
+          onEditProfile={() => setShowProfile(true)}
           onClose={() => setShowSettings(false)}
         />
       )}

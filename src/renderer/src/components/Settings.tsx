@@ -3,7 +3,7 @@
  * Keeps the header clean on both desktop and mobile.
  */
 import React from 'react'
-import { X, Download, DatabaseBackup, RefreshCw, LogOut, Users } from 'lucide-react'
+import { X, Download, DatabaseBackup, RefreshCw, LogOut, Users, UserCog } from 'lucide-react'
 import styles from './Settings.module.css'
 
 interface Props {
@@ -15,12 +15,13 @@ interface Props {
   onLeaveGroup: () => void        // leaves group (switches back to solo)
   onSignOut: () => void           // signs out of the account
   onViewMembers?: () => void      // opens Group Members modal (group mode only)
+  onEditProfile: () => void       // opens the profile editor (name, avatar, goals)
   onClose: () => void
 }
 
 export default function Settings({
   groupCode, checking,
-  onExport, onImport, onCheckUpdate, onLeaveGroup, onSignOut, onViewMembers,
+  onExport, onImport, onCheckUpdate, onLeaveGroup, onSignOut, onViewMembers, onEditProfile,
   onClose,
 }: Props) {
   const inGroup = Boolean(groupCode)
@@ -36,6 +37,19 @@ export default function Settings({
         </div>
 
         <div className={styles.body}>
+
+          {/* ── Account section ──────────────────────────────────────── */}
+          <section className={styles.section}>
+            <p className={styles.sectionLabel}>Account</p>
+
+            <button className={styles.row} onClick={() => { onEditProfile(); onClose() }}>
+              <div className={styles.rowIcon}><UserCog size={18} /></div>
+              <div className={styles.rowText}>
+                <span className={styles.rowTitle}>Edit Profile</span>
+                <span className={styles.rowSub}>Change your name, photo, and fitness goals</span>
+              </div>
+            </button>
+          </section>
 
           {/* ── Group section (group mode only) ─────────────────────── */}
           {inGroup && (

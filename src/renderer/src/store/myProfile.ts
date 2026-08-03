@@ -78,6 +78,12 @@ export function useMyProfile(authUserId: string | null) {
           const p = rowToProfile(authUserId, data)
           writeCache(key, p)
           setProfileState(p)
+        } else {
+          // No row for this account yet. If this device already has a local
+          // profile (e.g. an earlier sync attempt failed silently), push it
+          // now instead of asking the user to set up their profile again.
+          const cached = loadCached(key)
+          if (cached) save(cached)
         }
         setProfileLoading(false)
       })
@@ -97,6 +103,8 @@ export function useMyProfile(authUserId: string | null) {
         profile_data: p.profileData,
         favorites:    p.favorites,
         updated_at:   new Date().toISOString(),
+      }).then(({ error }) => {
+        if (error) console.error('Failed to sync profile to Supabase:', error.message)
       })
     }
   }

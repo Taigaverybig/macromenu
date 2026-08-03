@@ -20,25 +20,37 @@ export default function AuthScreen({ onSignedIn }: Props) {
   const [showPw,  setShowPw]  = useState(false)
   const [loading, setLoading] = useState(false)
   const [error,   setError]   = useState('')
+  const [info,    setInfo]    = useState('')
 
   function switchMode(m: Mode) {
     setMode(m)
     setError('')
+    setInfo('')
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError('')
+    setInfo('')
     setLoading(true)
 
     if (mode === 'signup') {
       const { data, error: err } = await supabase!.auth.signUp({ email, password })
       if (err) { setError(err.message); setLoading(false); return }
-      if (data.user) { onSignedIn(data.user.id); return }
+      // Without an active session (email confirmation required), the account
+      // exists but isn't actually authenticated yet — don't fake a sign-in,
+      // or the profile setup that follows will never sync to Supabase.
+      if (data.user && !data.session) {
+        setInfo('Account created — check your email to confirm it, then sign in.')
+        setMode('signin')
+        setLoading(false)
+        return
+      }
+      if (data.session && data.user) { onSignedIn(data.user.id); return }
     } else {
       const { data, error: err } = await supabase!.auth.signInWithPassword({ email, password })
       if (err) { setError(err.message); setLoading(false); return }
-      if (data.user) { onSignedIn(data.user.id); return }
+      if (data.session && data.user) { onSignedIn(data.user.id); return }
     }
 
     setLoading(false)
@@ -113,6 +125,7 @@ export default function AuthScreen({ onSignedIn }: Props) {
           </div>
 
           {error && <p className={styles.error}>{error}</p>}
+          {info && <p className={styles.info}>{info}</p>}
 
           <button type="submit" className={styles.submitBtn} disabled={loading}>
             {loading ? 'Please wait…' : mode === 'signup' ? 'Create Account' : 'Sign In'}
