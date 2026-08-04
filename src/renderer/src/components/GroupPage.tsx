@@ -47,7 +47,9 @@ function Avatar({ name, avatar }: { name: string; avatar: string | null }) {
 
 export default function GroupPage({ groupId, myProfileId, membership: m, onEnterGroup, onLeftGroup, onClose }: Props) {
   const inGroup = groupId !== 'solo'
-  const [tab, setTab] = useState<Tab>('overview')
+  // Chat is the default landing tab — it's what you almost always want to
+  // check first when opening a group you're already in.
+  const [tab, setTab] = useState<Tab>('chat')
 
   // ── Landing view: no active group ──────────────────────────────────────────
   const [landingTab, setLandingTab]     = useState<'join' | 'create'>('join')

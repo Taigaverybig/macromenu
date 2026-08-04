@@ -48,17 +48,19 @@ export default function GroupChat({ groupId, myUserId, members }: Props) {
           const mine = msg.senderId === myUserId
           const sender = senderInfo(msg.senderId)
           return (
-            <div key={msg.id} className={mine ? styles.chatRowMine : styles.chatRowTheirs}>
+            <div key={msg.id} className={mine ? styles.chatGroupMine : styles.chatGroupTheirs}>
               {!mine && (
-                <div className={styles.chatAvatar}>
-                  {sender.avatar
-                    ? <img src={sender.avatar} alt={sender.name} className={styles.avatarImg} />
-                    : <span className={styles.avatarInitial}>{sender.name[0]?.toUpperCase() ?? '?'}</span>
-                  }
+                <div className={styles.chatSenderRow}>
+                  <div className={styles.chatAvatar}>
+                    {sender.avatar
+                      ? <img src={sender.avatar} alt={sender.name} className={styles.avatarImg} />
+                      : <span className={styles.avatarInitial}>{sender.name[0]?.toUpperCase() ?? '?'}</span>
+                    }
+                  </div>
+                  <span className={styles.chatSenderName}>{sender.name}</span>
                 </div>
               )}
               <div className={mine ? styles.chatBubbleMine : styles.chatBubbleTheirs}>
-                {!mine && <span className={styles.chatSenderName}>{sender.name}</span>}
                 <span className={styles.chatBody}>{msg.body}</span>
                 <span className={styles.chatTime}>{formatTime(msg.sentAt)}</span>
               </div>
