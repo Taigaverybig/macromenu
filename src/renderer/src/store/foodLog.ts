@@ -11,17 +11,23 @@ import { FoodLogEntry, MealSlot } from '../types'
 
 export const MEAL_SLOTS: MealSlot[] = ['breakfast', 'lunch', 'dinner', 'snack']
 
-/** YYYY-MM-DD in the caller's local timezone (not UTC — avoids an off-by-one for anyone not near UTC). */
+/** Formats a Date as YYYY-MM-DD using its local (not UTC) calendar date. */
+function toLocalDateString(d: Date): string {
+  const y   = d.getFullYear()
+  const m   = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+/** Today's date (YYYY-MM-DD) in the caller's local timezone. */
 export function todayLocalDate(): string {
-  const d = new Date()
-  const offsetMs = d.getTimezoneOffset() * 60_000
-  return new Date(d.getTime() - offsetMs).toISOString().slice(0, 10)
+  return toLocalDateString(new Date())
 }
 
 export function addDays(date: string, delta: number): string {
   const d = new Date(date + 'T00:00:00')
   d.setDate(d.getDate() + delta)
-  return d.toISOString().slice(0, 10)
+  return toLocalDateString(d)
 }
 
 function dbToEntry(row: Record<string, unknown>): FoodLogEntry {
