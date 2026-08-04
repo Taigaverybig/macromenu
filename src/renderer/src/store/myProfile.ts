@@ -24,7 +24,7 @@ const PENDING_ACCOUNT_TYPE_KEY = 'macromenu_pending_account_type'
 function takePendingAccountType(): AccountType {
   const val = localStorage.getItem(PENDING_ACCOUNT_TYPE_KEY)
   localStorage.removeItem(PENDING_ACCOUNT_TYPE_KEY)
-  return val === 'coach' ? 'coach' : 'normal'
+  return val === 'coach' || val === 'admin' ? val : 'normal'
 }
 
 /** 6-char uppercase + digit code, no ambiguous chars — same shape as group invite codes. */
@@ -145,7 +145,9 @@ export function useMyProfile(authUserId: string | null) {
       favorites:   [],
       createdAt:   new Date().toISOString(),
       accountType,
-      coachCode:   accountType === 'coach' ? generateCoachCode() : null,
+      // Admin test accounts get a code too, so they can be linked-to like a
+      // coach as well as using the "link to a coach" flow themselves.
+      coachCode:   (accountType === 'coach' || accountType === 'admin') ? generateCoachCode() : null,
     }
     save(p)
     return p

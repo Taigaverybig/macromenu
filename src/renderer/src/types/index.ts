@@ -83,7 +83,10 @@ export interface ProfileData {
   activityLevel: ActivityLevel
 }
 
-export type AccountType = 'normal' | 'coach'
+// 'admin' is a testing-only account type: it gets the Coach Dashboard AND the
+// normal-account "link to a coach" flow at once, so one account can exercise
+// every account-type-gated feature without juggling multiple test logins.
+export type AccountType = 'normal' | 'coach' | 'admin'
 
 export interface UserProfile {
   id: string

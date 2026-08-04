@@ -3,7 +3,7 @@
  * Passwords are never stored by us; Supabase handles bcrypt hashing.
  */
 import React, { useState } from 'react'
-import { UtensilsCrossed, Eye, EyeOff, User, Dumbbell } from 'lucide-react'
+import { UtensilsCrossed, Eye, EyeOff, User, Dumbbell, ShieldCheck } from 'lucide-react'
 import { supabase } from '../store/supabase'
 import { AccountType } from '../types'
 import styles from './AuthScreen.module.css'
@@ -118,6 +118,15 @@ export default function AuthScreen({ onSignedIn }: Props) {
                   <Dumbbell size={18} />
                   <span className={styles.accountTypeLabel}>Coach Account</span>
                   <span className={styles.accountTypeSub}>Manage clients & share recipes</span>
+                </button>
+                <button
+                  type="button"
+                  className={accountType === 'admin' ? styles.accountTypeCardActive : styles.accountTypeCard}
+                  onClick={() => setAccountType('admin')}
+                >
+                  <ShieldCheck size={18} />
+                  <span className={styles.accountTypeLabel}>Admin (testing)</span>
+                  <span className={styles.accountTypeSub}>Full access, for QA</span>
                 </button>
               </div>
             </div>

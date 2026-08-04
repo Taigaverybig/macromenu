@@ -385,7 +385,7 @@ function MainApp({
   const recommended = useRecommendedRecipes()
 
   // ── Coach Mode ─────────────────────────────────────────────────────────────
-  const isCoach        = activeProfile?.accountType === 'coach'
+  const isCoach        = activeProfile?.accountType === 'coach' || activeProfile?.accountType === 'admin'
   const coachLink      = useCoachLink(activeProfile?.id ?? null)      // my coach (if I'm a client)
   const coachClients   = useCoachClients(activeProfile?.id ?? null)   // my clients (if I'm a coach)
   const coachRecipes   = useCoachRecipes(activeProfile?.id ?? null)   // recipes sent to me

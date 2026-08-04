@@ -53,8 +53,10 @@ export default function Settings({
             </button>
           </section>
 
-          {/* ── Coach section (normal accounts only — coaches use the dashboard) ── */}
-          {accountType === 'normal' && (
+          {/* ── Coach section: normal accounts, plus admin test accounts which
+              get both this and the Coach Dashboard so one login can exercise
+              both sides of the coach/client relationship ──────────────────── */}
+          {(accountType === 'normal' || accountType === 'admin') && (
             <section className={styles.section}>
               <p className={styles.sectionLabel}>Coach</p>
               <CoachLinkSection coachLink={coachLink} />

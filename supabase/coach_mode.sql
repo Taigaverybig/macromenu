@@ -12,9 +12,12 @@
 -- ============================================================================
 
 -- ── 1. Account type + coach code ────────────────────────────────────────────
+-- 'admin' is a testing-only account type: it gets both the Coach Dashboard
+-- and the normal "link to a coach" flow at once, so one account can exercise
+-- every account-type-gated feature.
 alter table public.user_profiles
-  add column if not exists account_type text not null default 'normal' check (account_type in ('normal', 'coach')),
-  add column if not exists coach_code   text unique;   -- set client-side, only when account_type = 'coach'
+  add column if not exists account_type text not null default 'normal' check (account_type in ('normal', 'coach', 'admin')),
+  add column if not exists coach_code   text unique;   -- set client-side for 'coach' and 'admin' accounts
 
 -- ── 2. coach_links / coach_link_requests ────────────────────────────────────
 -- Mirrors group_members / group_join_requests from groups_v2.sql, but for a
@@ -64,7 +67,7 @@ language plpgsql security definer as $$
 declare v_coach_id uuid;
 begin
   select id into v_coach_id from public.user_profiles
-    where coach_code = upper(trim(p_coach_code)) and account_type = 'coach';
+    where coach_code = upper(trim(p_coach_code)) and account_type in ('coach', 'admin');
   if v_coach_id is null then raise exception 'Invalid coach code'; end if;
   if v_coach_id = auth.uid() then raise exception 'Cannot link to yourself'; end if;
   if exists (select 1 from public.coach_links where coach_id = v_coach_id and client_id = auth.uid()) then
