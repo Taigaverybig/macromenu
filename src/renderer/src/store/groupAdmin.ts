@@ -84,10 +84,12 @@ export function useGroupMembership(groupId: string, authUserId: string | null) {
   const loadGroup = useCallback(async () => {
     if (!supabase || !inGroup) { setGroup(null); setMembers([]); return }
 
-    const [{ data: groupRow }, { data: memberRows }] = await Promise.all([
+    const [{ data: groupRow, error: groupErr }, { data: memberRows, error: membersErr }] = await Promise.all([
       supabase.from('groups').select('*').eq('id', groupId).maybeSingle(),
       supabase.from('group_members').select('*').eq('group_id', groupId).order('joined_at', { ascending: true }),
     ])
+    if (groupErr)   console.error('Failed to load group:', groupErr.message)
+    if (membersErr) console.error('Failed to load group members:', membersErr.message)
 
     if (groupRow) setGroup(dbToGroup(groupRow))
 
@@ -113,12 +115,13 @@ export function useGroupMembership(groupId: string, authUserId: string | null) {
   // ── Load pending requests (leader/co_leader only) ──────────────────────────
   const loadPendingRequests = useCallback(async (role: GroupRole | null) => {
     if (!supabase || !inGroup || (role !== 'leader' && role !== 'co_leader')) { setPendingRequests([]); return }
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('group_join_requests')
       .select('*')
       .eq('group_id', groupId)
       .eq('status', 'pending')
       .order('requested_at', { ascending: true })
+    if (error) console.error('Failed to load pending requests:', error.message)
     const rows = data ?? []
     const profiles = await fetchProfilesByIds(rows.map(r => r.user_id as string))
     setPendingRequests(rows.map(r => dbToRequest(r, profiles.get(r.user_id as string))))
@@ -127,11 +130,12 @@ export function useGroupMembership(groupId: string, authUserId: string | null) {
   // ── Load my own requests (drives the "no group yet" landing view) ─────────
   const loadMyRequests = useCallback(async () => {
     if (!supabase || !authUserId) { setMyRequests([]); return }
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('group_join_requests')
       .select('*')
       .eq('user_id', authUserId)
       .order('requested_at', { ascending: false })
+    if (error) console.error('Failed to load my join requests:', error.message)
     setMyRequests((data ?? []).map(r => dbToRequest(r)))
   }, [authUserId])
 
@@ -189,48 +193,57 @@ export function useGroupMembership(groupId: string, authUserId: string | null) {
     return null
   }
 
+  /** Calls a group RPC and logs (without throwing) if it fails, so failures are never silent. */
+  async function callRpc(fn: string, args: Record<string, unknown>): Promise<string | null> {
+    if (!supabase) return 'Not available'
+    const { error } = await supabase.rpc(fn, args)
+    if (error) { console.error(`${fn} failed:`, error.message); return error.message }
+    return null
+  }
+
   async function cancelMyRequest(requestId: string) {
-    await supabase?.rpc('cancel_join_request', { p_request_id: requestId })
+    await callRpc('cancel_join_request', { p_request_id: requestId })
     await loadMyRequests()
   }
 
   async function acceptRequest(requestId: string) {
-    await supabase?.rpc('accept_join_request', { p_request_id: requestId })
+    return callRpc('accept_join_request', { p_request_id: requestId })
   }
 
   async function declineRequest(requestId: string) {
-    await supabase?.rpc('decline_join_request', { p_request_id: requestId })
+    return callRpc('decline_join_request', { p_request_id: requestId })
   }
 
   async function promote(userId: string) {
-    await supabase?.rpc('promote_to_co_leader', { p_group_id: groupId, p_user_id: userId })
+    return callRpc('promote_to_co_leader', { p_group_id: groupId, p_user_id: userId })
   }
 
   async function demote(userId: string) {
-    await supabase?.rpc('demote_to_member', { p_group_id: groupId, p_user_id: userId })
+    return callRpc('demote_to_member', { p_group_id: groupId, p_user_id: userId })
   }
 
   async function kick(userId: string) {
-    await supabase?.rpc('kick_member', { p_group_id: groupId, p_user_id: userId })
+    return callRpc('kick_member', { p_group_id: groupId, p_user_id: userId })
   }
 
   async function transferLeadership(userId: string) {
-    await supabase?.rpc('transfer_leadership', { p_group_id: groupId, p_new_leader_id: userId })
+    return callRpc('transfer_leadership', { p_group_id: groupId, p_new_leader_id: userId })
   }
 
   async function updateSettings(name: string, description: string, maxMembers: number | null) {
-    await supabase?.rpc('update_group_settings', {
+    const err = await callRpc('update_group_settings', {
       p_group_id: groupId, p_name: name, p_description: description, p_max_members: maxMembers,
     })
     await loadGroup()
+    return err
   }
 
   async function deleteGroup() {
-    await supabase?.rpc('delete_group', { p_group_id: groupId })
+    return callRpc('delete_group', { p_group_id: groupId })
   }
 
   async function leaveGroup() {
-    await supabase?.rpc('leave_group', { p_group_id: groupId })
+    return callRpc('leave_group', { p_group_id: groupId })
   }
 
   return {
