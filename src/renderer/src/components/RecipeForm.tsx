@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react'
 import { Recipe, Ingredient, Category } from '../types'
-import { X, Plus, Trash2, ImagePlus, ChevronDown } from 'lucide-react'
+import { X, Plus, Trash2, ImagePlus, ChevronDown, Video } from 'lucide-react'
 import { v4 as uuidv4 } from 'uuid'
 import styles from './RecipeForm.module.css'
 
@@ -211,6 +211,7 @@ export default function RecipeForm({ initial, onSave, onClose }: Props) {
   const [servings, setServings]       = useState(initial?.servings ?? 1)
   const [descOpen, setDescOpen]       = useState(!!(initial?.description))
   const [image, setImage]             = useState<string | null>(initial?.image ?? null)
+  const [videoUrl, setVideoUrl]       = useState(initial?.videoUrl ?? '')
   const [ingredients, setIngredients] = useState<Ingredient[]>(
     initial?.ingredients?.length ? initial.ingredients : [EMPTY_INGREDIENT()]
   )
@@ -257,6 +258,7 @@ export default function RecipeForm({ initial, onSave, onClose }: Props) {
       category,
       servings,
       image,
+      videoUrl: videoUrl.trim() || null,
       ingredients,
       ...calcTotals(ingredients, servings),
     })
@@ -343,6 +345,21 @@ export default function RecipeForm({ initial, onSave, onClose }: Props) {
               autoFocus
             />
           )}
+
+          {/* Optional instructional video */}
+          <div>
+            <label className={styles.servingsLabel}>
+              <Video size={12} style={{ verticalAlign: -2, marginRight: 4 }} />
+              Video link (optional)
+            </label>
+            <input
+              className={styles.input}
+              type="url"
+              placeholder="https://youtube.com/watch?v=..."
+              value={videoUrl}
+              onChange={e => setVideoUrl(e.target.value)}
+            />
+          </div>
 
           {/* Ingredients */}
           <div>

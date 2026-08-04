@@ -1,8 +1,9 @@
 import React, { useState } from 'react'
 import { Recipe } from '../types'
-import { X, Flame, Pencil, ChevronDown, UtensilsCrossed, Bookmark } from 'lucide-react'
+import { X, Flame, Pencil, ChevronDown, UtensilsCrossed, Bookmark, Play, Dumbbell, ExternalLink } from 'lucide-react'
 import MacroBadge from './MacroBadge'
 import { Saver } from '../store/savedRecipes'
+import { toYouTubeEmbedUrl } from '../lib/youtube'
 import styles from './RecipeDetail.module.css'
 
 interface Props {
@@ -18,8 +19,11 @@ interface Props {
 
 export default function RecipeDetail({ recipe, onClose, onEdit, isSaved, onSave, onUnsave, savers, recipeSource }: Props) {
   const [stepsOpen,     setStepsOpen]     = useState(false)
+  const [videoOpen,     setVideoOpen]     = useState(false)
   const isRecommended = recipe.creatorId === '__recommended__'
+  const isFromCoach   = recipe.creatorId === '__coach__'
   const totalWeight   = recipe.ingredients.reduce((sum, i) => sum + i.amount, 0)
+  const embedUrl       = recipe.videoUrl ? toYouTubeEmbedUrl(recipe.videoUrl) : null
 
   const p = recipe.totalProtein * 4
   const c = recipe.totalCarbs * 4
@@ -40,7 +44,7 @@ export default function RecipeDetail({ recipe, onClose, onEdit, isSaved, onSave,
           )}
           <div className={styles.heroGradient} />
           <button onClick={onClose} className={styles.closeBtn}><X size={18} /></button>
-          {!isRecommended && (
+          {!isRecommended && !isFromCoach && (
             <button onClick={() => { onClose(); onEdit(recipe) }} className={styles.editBtn}><Pencil size={18} /></button>
           )}
         </div>
@@ -66,10 +70,13 @@ export default function RecipeDetail({ recipe, onClose, onEdit, isSaved, onSave,
                   : <div className={styles.creatorInitial}>{recipe.creatorName[0]?.toUpperCase()}</div>
                 }
                 <span className={styles.creatorLabel}>by {recipe.creatorName}</span>
+                {isFromCoach && (
+                  <span className={styles.coachBadge}><Dumbbell size={11} /> Coach recipe</span>
+                )}
               </div>
             ) : null}
             {/* Save banner — shown for recommended/saved recipes */}
-            {(isRecommended || recipeSource === 'saved') && onSave && (
+            {(isRecommended || isFromCoach || recipeSource === 'saved') && onSave && (
               <div className={styles.saveBanner}>
                 <div className={styles.saversList}>
                   {savers && savers.length > 0 ? (
@@ -98,6 +105,37 @@ export default function RecipeDetail({ recipe, onClose, onEdit, isSaved, onSave,
                   <Bookmark size={14} />
                   {isSaved ? 'Saved' : 'Save recipe'}
                 </button>
+              </div>
+            )}
+            {recipe.videoUrl && (
+              <div className={styles.stepsWrap}>
+                {embedUrl ? (
+                  <>
+                    <button
+                      className={videoOpen ? styles.stepsToggleOpen : styles.stepsToggle}
+                      onClick={() => setVideoOpen(o => !o)}
+                    >
+                      <Play size={15} />
+                      {videoOpen ? 'Hide video' : 'Watch video'}
+                    </button>
+                    {videoOpen && (
+                      <div className={styles.videoWrap}>
+                        <iframe
+                          src={embedUrl}
+                          title={`${recipe.name} video`}
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                          className={styles.videoFrame}
+                        />
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <a href={recipe.videoUrl} target="_blank" rel="noopener noreferrer" className={styles.stepsToggle}>
+                    <ExternalLink size={15} />
+                    Watch video
+                  </a>
+                )}
               </div>
             )}
             {recipe.description && (

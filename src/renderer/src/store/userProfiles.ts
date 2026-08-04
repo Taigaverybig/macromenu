@@ -61,6 +61,8 @@ export function useUserProfiles() {
       profileData: null,
       favorites: [],
       createdAt: new Date().toISOString(),
+      accountType: 'normal',
+      coachCode: null,
     }
     setProfiles(prev => {
       const updated = [...prev, profile]

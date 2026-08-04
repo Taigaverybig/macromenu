@@ -3,8 +3,9 @@
  * Passwords are never stored by us; Supabase handles bcrypt hashing.
  */
 import React, { useState } from 'react'
-import { UtensilsCrossed, Eye, EyeOff } from 'lucide-react'
+import { UtensilsCrossed, Eye, EyeOff, User, Dumbbell } from 'lucide-react'
 import { supabase } from '../store/supabase'
+import { AccountType } from '../types'
 import styles from './AuthScreen.module.css'
 
 interface Props {
@@ -13,11 +14,17 @@ interface Props {
 
 type Mode = 'signin' | 'signup'
 
+// Read by myProfile.ts's createProfile() during first-run setup, right after
+// a fresh signup — keeps the auth screen from needing to know about the
+// profile-creation flow that happens several screens later.
+const PENDING_ACCOUNT_TYPE_KEY = 'macromenu_pending_account_type'
+
 export default function AuthScreen({ onSignedIn }: Props) {
   const [mode,    setMode]    = useState<Mode>('signin')
   const [email,   setEmail]   = useState('')
   const [password, setPassword] = useState('')
   const [showPw,  setShowPw]  = useState(false)
+  const [accountType, setAccountType] = useState<AccountType>('normal')
   const [loading, setLoading] = useState(false)
   const [error,   setError]   = useState('')
   const [info,    setInfo]    = useState('')
@@ -37,6 +44,9 @@ export default function AuthScreen({ onSignedIn }: Props) {
     if (mode === 'signup') {
       const { data, error: err } = await supabase!.auth.signUp({ email, password })
       if (err) { setError(err.message); setLoading(false); return }
+      // Stash the chosen account type for SetupProfile's createProfile() to
+      // read once the account is actually authenticated (see note below).
+      localStorage.setItem(PENDING_ACCOUNT_TYPE_KEY, accountType)
       // Without an active session (email confirmation required), the account
       // exists but isn't actually authenticated yet — don't fake a sign-in,
       // or the profile setup that follows will never sync to Supabase.
@@ -86,6 +96,32 @@ export default function AuthScreen({ onSignedIn }: Props) {
         </div>
 
         <form className={styles.form} onSubmit={handleSubmit}>
+
+          {mode === 'signup' && (
+            <div className={styles.field}>
+              <label className={styles.label}>Account type</label>
+              <div className={styles.accountTypeRow}>
+                <button
+                  type="button"
+                  className={accountType === 'normal' ? styles.accountTypeCardActive : styles.accountTypeCard}
+                  onClick={() => setAccountType('normal')}
+                >
+                  <User size={18} />
+                  <span className={styles.accountTypeLabel}>Normal Account</span>
+                  <span className={styles.accountTypeSub}>Track your own recipes & macros</span>
+                </button>
+                <button
+                  type="button"
+                  className={accountType === 'coach' ? styles.accountTypeCardActive : styles.accountTypeCard}
+                  onClick={() => setAccountType('coach')}
+                >
+                  <Dumbbell size={18} />
+                  <span className={styles.accountTypeLabel}>Coach Account</span>
+                  <span className={styles.accountTypeSub}>Manage clients & share recipes</span>
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className={styles.field}>
             <label className={styles.label}>Email</label>

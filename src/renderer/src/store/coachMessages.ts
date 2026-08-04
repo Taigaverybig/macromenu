@@ -1,0 +1,72 @@
+/**
+ * coachMessages — 1:1 chat between a coach and one of their linked clients.
+ * Requires an active coach_links row (enforced by RLS on insert) — see
+ * supabase/coach_mode.sql.
+ */
+import { useState, useEffect, useCallback } from 'react'
+import { supabase } from './supabase'
+import { CoachMessage } from '../types'
+
+function dbToMessage(row: Record<string, unknown>): CoachMessage {
+  return {
+    id:        row.id as string,
+    coachId:   row.coach_id as string,
+    clientId:  row.client_id as string,
+    senderId:  row.sender_id as string,
+    body:      row.body as string,
+    sentAt:    row.sent_at as string,
+    readAt:    (row.read_at as string | null) ?? null,
+  }
+}
+
+export function useCoachMessages(coachId: string | null, clientId: string | null, myUserId: string | null) {
+  const [loading,  setLoading]  = useState(true)
+  const [messages, setMessages] = useState<CoachMessage[]>([])
+
+  const load = useCallback(async () => {
+    if (!supabase || !coachId || !clientId) { setMessages([]); setLoading(false); return }
+    const { data } = await supabase
+      .from('coach_messages').select('*')
+      .eq('coach_id', coachId).eq('client_id', clientId)
+      .order('sent_at', { ascending: true })
+    setMessages((data ?? []).map(dbToMessage))
+    setLoading(false)
+  }, [coachId, clientId])
+
+  useEffect(() => { load() }, [load])
+
+  useEffect(() => {
+    if (!supabase || !coachId || !clientId) return
+    const channel = supabase
+      .channel(`coach_messages_${coachId}_${clientId}`)
+      .on('postgres_changes', {
+        event: '*', schema: 'public', table: 'coach_messages',
+        filter: `coach_id=eq.${coachId}`,
+      }, (payload) => {
+        const row = (payload.new ?? payload.old) as Record<string, unknown>
+        if (row?.client_id !== clientId) return
+        load()
+      })
+      .subscribe()
+    return () => { supabase!.removeChannel(channel) }
+  }, [coachId, clientId, load])
+
+  async function sendMessage(body: string) {
+    if (!supabase || !coachId || !clientId || !myUserId || !body.trim()) return
+    await supabase.from('coach_messages').insert({
+      coach_id: coachId, client_id: clientId, sender_id: myUserId, body: body.trim(),
+    })
+  }
+
+  async function markThreadRead() {
+    if (!supabase || !coachId || !clientId || !myUserId) return
+    await supabase
+      .from('coach_messages').update({ read_at: new Date().toISOString() })
+      .eq('coach_id', coachId).eq('client_id', clientId)
+      .neq('sender_id', myUserId).is('read_at', null)
+  }
+
+  const unreadCount = messages.filter(m => m.senderId !== myUserId && !m.readAt).length
+
+  return { loading, messages, unreadCount, sendMessage, markThreadRead }
+}

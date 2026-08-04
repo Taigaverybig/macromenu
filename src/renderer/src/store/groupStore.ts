@@ -32,6 +32,7 @@ function dbToRecipe(row: Record<string, unknown>): Recipe {
     creatorId:      (row.creator_id as string | null) ?? undefined,
     creatorName:    (row.creator_name as string) || undefined,
     creatorAvatar:  (row.creator_avatar as string | null) ?? null,
+    videoUrl:       (row.video_url as string | null) ?? null,
   }
 }
 
@@ -117,6 +118,7 @@ export function useGroupRecipes(
       total_protein:  recipe.totalProtein,
       total_carbs:    recipe.totalCarbs,
       total_fat:      recipe.totalFat,
+      video_url:      recipe.videoUrl ?? null,
     })
     return newRecipe
   }, [groupId, creatorId, creatorName, creatorAvatar])
@@ -134,6 +136,7 @@ export function useGroupRecipes(
     if (updates.totalProtein   !== undefined) dbUpdates.total_protein  = updates.totalProtein
     if (updates.totalCarbs     !== undefined) dbUpdates.total_carbs    = updates.totalCarbs
     if (updates.totalFat       !== undefined) dbUpdates.total_fat      = updates.totalFat
+    if (updates.videoUrl       !== undefined) dbUpdates.video_url      = updates.videoUrl
     await supabase!.from('recipes').update(dbUpdates).eq('id', id)
   }, [])
 

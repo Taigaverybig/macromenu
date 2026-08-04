@@ -27,6 +27,8 @@ export interface Recipe {
   creatorId?: string
   creatorName?: string
   creatorAvatar?: string | null
+  // Optional instructional video (e.g. a YouTube link)
+  videoUrl?: string | null
 }
 
 export interface Group {
@@ -73,6 +75,8 @@ export interface ProfileData {
   activityLevel: ActivityLevel
 }
 
+export type AccountType = 'normal' | 'coach'
+
 export interface UserProfile {
   id: string
   name: string
@@ -80,6 +84,54 @@ export interface UserProfile {
   profileData: ProfileData | null
   favorites: string[]     // recipe IDs
   createdAt: string
+  accountType: AccountType
+  coachCode: string | null   // shareable link code — only set when accountType === 'coach'
+}
+
+// ── Coach Mode ────────────────────────────────────────────────────────────────
+
+export interface CoachLink {
+  id: string
+  coachId: string
+  clientId: string
+  linkedAt: string
+}
+
+export interface CoachLinkRequest {
+  id: string
+  coachId: string
+  clientId: string
+  status: 'pending' | 'accepted' | 'declined' | 'cancelled'
+  requestedAt: string
+  resolvedAt: string | null
+  // Denormalized so the UI can show who's asking without a second round-trip
+  name: string
+  avatar: string | null
+}
+
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack'
+
+export interface FoodLogEntry {
+  id: string
+  userId: string
+  logDate: string       // YYYY-MM-DD
+  mealSlot: MealSlot
+  name: string
+  calories: number
+  protein: number
+  carbs: number
+  fat: number
+  loggedAt: string
+}
+
+export interface CoachMessage {
+  id: string
+  coachId: string
+  clientId: string
+  senderId: string
+  body: string
+  sentAt: string
+  readAt: string | null
 }
 
 declare global {

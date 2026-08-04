@@ -1,0 +1,138 @@
+.page {
+  position: fixed;
+  inset: 0;
+  background: #121218;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+.headerLeft { display: flex; align-items: center; gap: 0.6rem; }
+.backBtn, .closeBtn {
+  background: none; border: none; color: #9ca3af; cursor: pointer;
+  padding: 0.35rem; display: flex; align-items: center; border-radius: 0.5rem;
+}
+.backBtn:hover, .closeBtn:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+.title { font-size: 1.15rem; font-weight: 800; color: #fff; margin: 0; }
+
+.body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.25rem;
+  max-width: 720px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1rem;
+  padding: 1.1rem;
+  margin-bottom: 1rem;
+}
+.sectionTitle {
+  font-size: 0.7rem; font-weight: 700; color: #6b7280;
+  text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 0.6rem;
+}
+
+/* ── Your code ───────────────────────────────────────────────────────────── */
+.codeCard { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.codeValue {
+  font-family: 'Courier New', monospace;
+  font-size: 1.4rem; font-weight: 800; letter-spacing: 0.25em; color: #fff;
+}
+.codeHint { font-size: 0.78rem; color: #6b7280; margin: 0.3rem 0 0; }
+.copyBtn {
+  background: rgba(255, 255, 255, 0.08); border: none; color: #d1d5db;
+  padding: 0.5rem 0.9rem; border-radius: 0.55rem;
+  font-size: 0.8rem; font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+}
+.copyBtn:hover { background: rgba(255, 255, 255, 0.14); }
+
+/* ── Requests ────────────────────────────────────────────────────────────── */
+.requestRow {
+  display: flex; align-items: center; gap: 0.75rem;
+  padding: 0.6rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.requestRow:last-child { border-bottom: none; }
+.requestActions { display: flex; gap: 0.5rem; margin-left: auto; flex-shrink: 0; }
+.acceptBtn {
+  background: #16a34a; color: #fff; border: none;
+  padding: 0.4rem 0.75rem; border-radius: 0.5rem; font-size: 0.78rem; font-weight: 700; cursor: pointer;
+}
+.acceptBtn:hover { background: #15803d; }
+.declineBtn {
+  background: rgba(255, 255, 255, 0.08); color: #d1d5db; border: none;
+  padding: 0.4rem 0.75rem; border-radius: 0.5rem; font-size: 0.78rem; font-weight: 700; cursor: pointer;
+}
+.declineBtn:hover { background: rgba(255, 255, 255, 0.14); }
+
+.avatar {
+  width: 34px; height: 34px; border-radius: 9999px; overflow: hidden; flex-shrink: 0;
+  background: #2a2a2a; display: flex; align-items: center; justify-content: center;
+}
+.avatarImg { width: 100%; height: 100%; object-fit: cover; }
+.avatarInitial { color: #d1d5db; font-weight: 700; font-size: 0.85rem; }
+.name { color: #f3f4f6; font-weight: 600; font-size: 0.87rem; }
+
+.empty { color: #6b7280; font-size: 0.85rem; text-align: center; padding: 1.25rem 0; }
+
+/* ── Client grid ─────────────────────────────────────────────────────────── */
+.clientGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.85rem;
+}
+.clientCard {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1rem;
+  padding: 1rem;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s;
+}
+.clientCard:hover { border-color: rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.06); }
+
+.clientCardTop { display: flex; align-items: center; gap: 0.65rem; margin-bottom: 0.75rem; }
+.clientName { display: block; font-size: 0.9rem; font-weight: 700; color: #fff; }
+.clientActivity { display: block; font-size: 0.72rem; color: #6b7280; margin-top: 0.1rem; }
+
+.clientCalRow { font-size: 0.8rem; color: #d1d5db; margin-bottom: 0.4rem; }
+.clientBarTrack { height: 6px; background: rgba(255, 255, 255, 0.08); border-radius: 9999px; overflow: hidden; }
+.clientBarFill { height: 100%; background: #dc2626; border-radius: 9999px; }
+
+/* ── Client detail ───────────────────────────────────────────────────────── */
+.dateNav {
+  display: flex; align-items: center; justify-content: center; gap: 0.75rem;
+  margin-bottom: 1.1rem;
+}
+.dateNavBtn {
+  width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.06); border: none; border-radius: 0.5rem; color: #d1d5db; cursor: pointer;
+}
+.dateNavBtn:hover { background: rgba(255, 255, 255, 0.12); }
+.dateNavBtn:disabled { opacity: 0.35; cursor: default; }
+.dateLabel { font-size: 0.9rem; font-weight: 700; color: #fff; min-width: 130px; text-align: center; }
+
+.slotTitle { font-size: 0.85rem; font-weight: 700; color: #fff; margin-bottom: 0.3rem; }
+.slotTotal { font-size: 0.75rem; color: #9ca3af; font-weight: 400; }
+.entryRow {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0.4rem 0; border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.82rem;
+}
+.entryRow:first-of-type { border-top: none; }
+.entryName { color: #f3f4f6; }
+.entryMacro { color: #9ca3af; font-size: 0.75rem; }
+.slotEmpty { font-size: 0.76rem; color: #6b7280; }

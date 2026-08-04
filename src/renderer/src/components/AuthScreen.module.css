@@ -110,6 +110,40 @@
 .input:focus { border-color: #e53e3e; }
 .input::placeholder { color: #4b5563; }
 
+/* ── Account type selector (signup only) ────────────────────────────────── */
+.accountTypeRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.625rem;
+}
+
+.accountTypeCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.875rem 0.625rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.75rem;
+  color: #9ca3af;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s;
+}
+.accountTypeCard:hover { border-color: rgba(255, 255, 255, 0.25); color: #d1d5db; }
+
+.accountTypeCardActive {
+  composes: accountTypeCard;
+  background: rgba(229, 62, 62, 0.12);
+  border-color: #e53e3e;
+  color: #fff;
+}
+
+.accountTypeLabel { font-size: 0.82rem; font-weight: 700; }
+.accountTypeSub { font-size: 0.68rem; color: #6b7280; line-height: 1.3; }
+.accountTypeCardActive .accountTypeSub { color: #9ca3af; }
+
 /* Password row (input + eye button) */
 .pwRow {
   position: relative;

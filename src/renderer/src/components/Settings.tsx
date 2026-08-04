@@ -5,12 +5,16 @@
  * Group management (create/join, members, requests, roles) lives in its own
  * full-page GroupPage, opened from the header's Groups button — not here.
  */
-import React from 'react'
-import { X, Download, DatabaseBackup, RefreshCw, LogOut, UserCog } from 'lucide-react'
+import React, { useState } from 'react'
+import { X, Download, DatabaseBackup, RefreshCw, LogOut, UserCog, Dumbbell } from 'lucide-react'
+import { AccountType } from '../types'
+import { useCoachLink } from '../store/coachStore'
 import styles from './Settings.module.css'
 
 interface Props {
   checking: boolean               // true while checking for SW update
+  accountType: AccountType
+  coachLink: ReturnType<typeof useCoachLink>   // only rendered for 'normal' accounts
   onExport: () => void
   onImport: () => void
   onCheckUpdate: () => void
@@ -20,7 +24,7 @@ interface Props {
 }
 
 export default function Settings({
-  checking,
+  checking, accountType, coachLink,
   onExport, onImport, onCheckUpdate, onSignOut, onEditProfile,
   onClose,
 }: Props) {
@@ -48,6 +52,14 @@ export default function Settings({
               </div>
             </button>
           </section>
+
+          {/* ── Coach section (normal accounts only — coaches use the dashboard) ── */}
+          {accountType === 'normal' && (
+            <section className={styles.section}>
+              <p className={styles.sectionLabel}>Coach</p>
+              <CoachLinkSection coachLink={coachLink} />
+            </section>
+          )}
 
           {/* ── Data section ────────────────────────────────────────── */}
           <section className={styles.section}>
@@ -100,5 +112,74 @@ export default function Settings({
         </div>
       </div>
     </div>
+  )
+}
+
+// ── Coach linking (normal accounts) ─────────────────────────────────────────
+
+function CoachLinkSection({ coachLink }: { coachLink: ReturnType<typeof useCoachLink> }) {
+  const { loading, coach, myRequests, requestLink, cancelMyRequest, unlink } = coachLink
+  const [code,    setCode]    = useState('')
+  const [busy,    setBusy]    = useState(false)
+  const [error,   setError]   = useState('')
+
+  if (loading) return null
+
+  if (coach) {
+    return (
+      <div className={styles.row}>
+        <div className={styles.rowIcon}><Dumbbell size={18} /></div>
+        <div className={styles.rowText}>
+          <span className={styles.rowTitle}>Linked with {coach.name}</span>
+          <span className={styles.rowSub}>Your coach can see your daily log and send you recipes</span>
+        </div>
+        <button
+          className={styles.unlinkBtn}
+          onClick={() => { if (confirm(`Unlink from ${coach.name}?`)) unlink() }}
+        >
+          Unlink
+        </button>
+      </div>
+    )
+  }
+
+  const pending = myRequests.find(r => r.status === 'pending')
+  if (pending) {
+    return (
+      <div className={styles.row}>
+        <div className={styles.rowIcon}><Dumbbell size={18} /></div>
+        <div className={styles.rowText}>
+          <span className={styles.rowTitle}>Request sent</span>
+          <span className={styles.rowSub}>Waiting for your coach to approve it</span>
+        </div>
+        <button className={styles.unlinkBtn} onClick={() => cancelMyRequest(pending.id)}>Cancel</button>
+      </div>
+    )
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (code.trim().length < 6) { setError('Enter the full 6-character code.'); return }
+    setBusy(true); setError('')
+    const err = await requestLink(code.trim())
+    setBusy(false)
+    if (err) { setError(err); return }
+    setCode('')
+  }
+
+  return (
+    <form className={styles.coachCodeRow} onSubmit={handleSubmit}>
+      <input
+        className={styles.coachCodeInput}
+        placeholder="Enter coach code"
+        value={code}
+        onChange={e => { setCode(e.target.value.toUpperCase()); setError('') }}
+        maxLength={6}
+      />
+      <button type="submit" className={styles.coachCodeBtn} disabled={busy}>
+        {busy ? '…' : 'Link'}
+      </button>
+      {error && <p className={styles.coachCodeError}>{error}</p>}
+    </form>
   )
 }

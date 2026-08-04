@@ -1,7 +1,7 @@
 import React from 'react'
 import { Recipe } from '../types'
 import { Saver } from '../store/savedRecipes'
-import { Pencil, Trash2, Flame, Plus, Minus, Heart, UtensilsCrossed, Bookmark } from 'lucide-react'
+import { Pencil, Trash2, Flame, Plus, Minus, Heart, UtensilsCrossed, Bookmark, Dumbbell, Send } from 'lucide-react'
 import styles from './MenuCard.module.css'
 
 interface Props {
@@ -19,6 +19,9 @@ interface Props {
   onUnsave?: () => void
   savers?: Saver[]
   recipeSource?: string
+  /** Coach accounts viewing their own recipes, with ≥1 linked client, can push a copy to one of them. */
+  canSendToClient?: boolean
+  onSendToClient?: (recipe: Recipe) => void
 }
 
 function dominantMacro(r: Recipe) {
@@ -45,11 +48,12 @@ const CATEGORY_COLORS: Record<string, string> = {
   Drink:     'bg-cyan-600',
 }
 
-export default function MenuCard({ recipe, onView, onEdit, onDelete, onAdd, onRemoveOne, trayCount, isFavorite, onToggleFavorite, isSaved, onSave, onUnsave, savers, recipeSource }: Props) {
+export default function MenuCard({ recipe, onView, onEdit, onDelete, onAdd, onRemoveOne, trayCount, isFavorite, onToggleFavorite, isSaved, onSave, onUnsave, savers, recipeSource, canSendToClient, onSendToClient }: Props) {
   const inTray        = trayCount > 0
   const cardClass     = inTray ? styles.cardInTray : styles.card
   const macro         = dominantMacro(recipe)
   const isRecommended = recipe.creatorId === '__recommended__'
+  const isFromCoach   = recipe.creatorId === '__coach__'
 
   return (
     <div className={cardClass} onClick={() => onView(recipe)}>
@@ -82,6 +86,11 @@ export default function MenuCard({ recipe, onView, onEdit, onDelete, onAdd, onRe
           <div className={styles.appBadge} title="MacroMenu Recommended">
             <UtensilsCrossed size={12} />
           </div>
+        ) : isFromCoach ? (
+          /* Distinguishes a recipe pushed to you by your coach */
+          <div className={styles.coachCardBadge} title={recipe.creatorName ? `Sent by ${recipe.creatorName}` : 'Coach recipe'}>
+            <Dumbbell size={12} />
+          </div>
         ) : (recipe.creatorAvatar || recipe.creatorName) ? (
           /* Creator avatar — shown in group mode */
           <div className={styles.creatorAvatar} title={recipe.creatorName ? `By ${recipe.creatorName}` : ''}>
@@ -111,7 +120,7 @@ export default function MenuCard({ recipe, onView, onEdit, onDelete, onAdd, onRe
                 <Heart size={12} />
               </button>
             )}
-            {(isRecommended || recipeSource === 'saved') && onSave && (
+            {(isRecommended || isFromCoach || recipeSource === 'saved') && onSave && (
               <button
                 onClick={e => { e.stopPropagation(); isSaved ? onUnsave?.() : onSave?.() }}
                 className={isSaved ? styles.saveBtnActive : styles.saveBtn}
@@ -120,8 +129,17 @@ export default function MenuCard({ recipe, onView, onEdit, onDelete, onAdd, onRe
                 <Bookmark size={12} />
               </button>
             )}
-            {/* Recommended recipes cannot be edited or deleted */}
-            {!isRecommended && (
+            {canSendToClient && onSendToClient && (
+              <button
+                onClick={e => { e.stopPropagation(); onSendToClient(recipe) }}
+                className={styles.sendBtn}
+                title="Send to client"
+              >
+                <Send size={12} />
+              </button>
+            )}
+            {/* Recommended and coach-sent recipes belong to someone else — view/save only */}
+            {!isRecommended && !isFromCoach && (
               <>
                 <button
                   onClick={e => { e.stopPropagation(); onEdit(recipe) }}

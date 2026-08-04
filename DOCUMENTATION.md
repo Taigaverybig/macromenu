@@ -13,9 +13,10 @@ A complete walkthrough of how MacroMenu is built, how its features work, and how
 7. [Feature guides](#7-feature-guides)
 8. [Recently added: one-time account setup](#8-recently-added-one-time-account-setup)
 9. [Recently added: Groups v2 — roles, slots & join requests](#9-recently-added-groups-v2--roles-slots--join-requests)
-10. [Environment variables](#10-environment-variables)
-11. [Supabase schema reference](#11-supabase-schema-reference)
-12. [Running & building](#12-running--building)
+10. [Recently added: Coach Mode](#10-recently-added-coach-mode)
+11. [Environment variables](#11-environment-variables)
+12. [Supabase schema reference](#12-supabase-schema-reference)
+13. [Running & building](#13-running--building)
 
 ---
 
@@ -76,10 +77,18 @@ macromenu/
 │     │  ├─ GroupPage.tsx       Full-screen group ("clan") management — see §9
 │     │  ├─ MenuCard.tsx        Recipe card (grid view)
 │     │  ├─ RecipeDetail.tsx    Full recipe view modal
-│     │  ├─ RecipeForm.tsx      Add/edit recipe form, with USDA ingredient search
+│     │  ├─ RecipeForm.tsx      Add/edit recipe form, with USDA ingredient search + video link
 │     │  ├─ MacroBadge.tsx      Small colored macro pill (used in RecipeDetail)
 │     │  ├─ TrayBar.tsx         Bottom "shopping tray" bar (meal planner)
-│     │  └─ SplashScreen.tsx    One-off startup animation (currently unused by App.tsx)
+│     │  ├─ SplashScreen.tsx    One-off startup animation (currently unused by App.tsx)
+│     │  ├─ DailyLogView.tsx    "My Log" — food diary, log-a-meal flow — see §10
+│     │  ├─ CoachDashboard.tsx  Coach's client grid + requests + own code — see §10
+│     │  ├─ ClientDetail.tsx    Coach's read-only view of one client's log + messages — see §10
+│     │  ├─ MessageThread.tsx   Reusable 1:1 chat UI (coach ↔ client) — see §10
+│     │  └─ SendToClientModal.tsx  Coach picks a client to push a recipe to — see §10
+│     ├─ lib/
+│     │  ├─ macroTargets.ts     Shared BMR/TDEE/macro-target calculator (Profile, Log, Dashboard)
+│     │  └─ youtube.ts          Converts a YouTube URL to an embeddable player URL
 │     └─ store/                 All data hooks — see §6
 │        ├─ supabase.ts         Supabase client singleton (null if env vars missing)
 │        ├─ myProfile.ts        Account-based single profile (used by App.tsx today)
@@ -89,9 +98,13 @@ macromenu/
 │        ├─ groupStore.ts       Group mode: Supabase-backed recipe sync + realtime
 │        ├─ groupAdmin.ts       Group mode: membership, roles, join requests — see §9
 │        ├─ savedRecipes.ts     "Saved" collection (localStorage solo / Supabase group)
-│        └─ recommendedRecipes.ts  Spoonacular-powered recommendations, 7-day cache
+│        ├─ recommendedRecipes.ts  Spoonacular-powered recommendations, 7-day cache
+│        ├─ coachStore.ts       Coach↔client linking + coach recipe sharing — see §10
+│        ├─ foodLog.ts          Daily food-log entries (self or, for a coach, a client's) — see §10
+│        └─ coachMessages.ts    1:1 coach↔client messaging — see §10
 ├─ supabase/
-│  └─ groups_v2.sql             Full schema/RLS/RPC functions for the Groups v2 system — see §9, §11
+│  ├─ groups_v2.sql             Full schema/RLS/RPC functions for the Groups v2 system — see §9, §12
+│  └─ coach_mode.sql            Full schema/RLS/RPC functions for Coach Mode — see §10, §12
 ```
 
 A few files (`ProfileSelect.tsx`, `GroupSelect.tsx`, `profile.ts`, `userProfiles.ts`, `SplashScreen.tsx`) are **not imported by `App.tsx`** — they're earlier iterations of features that were later replaced (multi-profile-per-device → one account-linked profile; a dedicated group-picker screen → group actions eventually landing in `GroupPage.tsx`, see §9). They still compile and are harmless, but if you're looking for "the real thing," `App.tsx`'s import list is the source of truth for what's actually wired up.
@@ -100,13 +113,17 @@ A few files (`ProfileSelect.tsx`, `GroupSelect.tsx`, `profile.ts`, `userProfiles
 
 All shared shapes live in [`types/index.ts`](src/renderer/src/types/index.ts):
 
-- **`Recipe`** — name, description, image, category, servings, `Ingredient[]`, and denormalized macro totals (`totalCalories/Protein/Carbs/Fat`, computed once at save time, not recalculated live). In group mode it also carries `creatorId/creatorName/creatorAvatar` so the UI can show who added it.
+- **`Recipe`** — name, description, image, category, servings, `Ingredient[]`, and denormalized macro totals (`totalCalories/Protein/Carbs/Fat`, computed once at save time, not recalculated live). In group mode it also carries `creatorId/creatorName/creatorAvatar` so the UI can show who added it. `videoUrl` is an optional instructional video link (§10).
 - **`Ingredient`** — per-ingredient amount/unit/macros, populated either manually or via the USDA search-and-fill in `RecipeForm.tsx`.
-- **`UserProfile`** — `id`, `name`, `avatar` (base64 data URI), `profileData` (fitness inputs), `favorites` (recipe IDs).
+- **`UserProfile`** — `id`, `name`, `avatar` (base64 data URI), `profileData` (fitness inputs), `favorites` (recipe IDs), `accountType` (`'normal' | 'coach'`), `coachCode` (shareable link code, only set for coach accounts — §10).
 - **`ProfileData`** — the raw inputs to the BMR/TDEE calculator: gender, age, height, current weight/body-fat, goal weight/body-fat, timeframe, activity level.
 - **`Group`** — `id`, 6-character `code`, `name`, `description`, `maxMembers` (slot cap, `null` = unlimited), `leaderId`.
 - **`GroupMember`** — a `UserProfile` plus `role` (`'leader' | 'co_leader' | 'member'`) and `joinedAt`.
 - **`JoinRequest`** — a pending/resolved request to join a group: `groupId`, `userId`, `status`, timestamps, plus denormalized `name`/`avatar` for display.
+- **`MealSlot`** — `'breakfast' | 'lunch' | 'dinner' | 'snack'`.
+- **`FoodLogEntry`** — one logged food-diary item: `userId`, `logDate`, `mealSlot`, `name`, macros, `loggedAt` (§10).
+- **`CoachLink`** / **`CoachLinkRequest`** — an accepted or pending coach↔client pairing (`coachId`, `clientId`, status, timestamps) (§10).
+- **`CoachMessage`** — one 1:1 chat message between a coach and a client: `coachId`, `clientId`, `senderId`, `body`, `sentAt`, `readAt` (§10).
 
 ## 6. The three storage modes
 
@@ -128,13 +145,17 @@ Set once a user creates, or is *accepted into*, a group (a `groups` row + 6-char
 
 `App.tsx` picks between `SoloApp` and `GroupApp` purely based on `groupId`, and both ultimately render the same `MainApp` with different data sources plugged in as props — that's why recipe filtering, the tray, favorites, etc. all look and behave identically regardless of mode.
 
+**Coach Mode (§10) is orthogonal to all three of the above.** Whether you're solo or in a group, your account is separately either `'normal'` or `'coach'` (`UserProfile.accountType`), and a normal account can independently be linked to one coach. None of this affects which of A/B/C you're in — the coach-related hooks (`coachStore.ts`, `foodLog.ts`, `coachMessages.ts`) are instantiated directly inside `MainApp` using `activeProfile.id`, not threaded through the Solo/Group routing.
+
 ## 7. Feature guides
 
 ### Browsing & filtering recipes
 The main grid (`MainApp` in `App.tsx`) filters an in-memory `recipePool` by: text search (name/description), category, "dominant macro" (whichever of protein/carbs/fat contributes the most calories, computed by `dominantMacro()`), and favorites-only. In group mode there's an extra "My Recipes vs. Group Recipes" toggle. All of this lives in the "Filters" popup (`showFilters`).
 
 ### Adding/editing a recipe
-`RecipeForm.tsx` opens as a modal. Ingredients can be typed manually or looked up: typing an ingredient name triggers a debounced call to `/api/food-search` (Electron) which proxies USDA FoodData Central, returning matches you can pick to auto-fill calories/protein/carbs/fat per 100g, which the form then scales by amount. Recipe-level totals are computed once on save and stored on the `Recipe` object (not recalculated on the fly elsewhere).
+`RecipeForm.tsx` opens as a modal. Ingredients can be typed manually or looked up: typing an ingredient name triggers a debounced call to `/api/food-search` (Electron) which proxies USDA FoodData Central, returning matches you can pick to auto-fill calories/protein/carbs/fat per 100g, which the form then scales by amount. Recipe-level totals are computed once on save and stored on the `Recipe` object (not recalculated on the fly elsewhere). An optional video link (`videoUrl`) can be attached too — see §10.
+
+Recipes you don't own — Spoonacular-recommended ones and ones your coach sent you — never show Edit/Delete (`MenuCard.tsx`/`RecipeDetail.tsx` gate those buttons on `!isRecommended && !isFromCoach`); they can only be viewed and saved.
 
 ### The tray (meal planner)
 Clicking the `+` on a `MenuCard` adds it to an in-memory `tray` (a `Record<recipeId, quantity>` in `MainApp`'s local state — **not persisted**, resets on reload). `TrayBar.tsx` renders the running list at the bottom of the screen with a running calorie total.
@@ -146,22 +167,28 @@ Any recipe (including recommended ones) can be bookmarked via `savedRecipes.ts`.
 Powered by Spoonacular (`recommendedRecipes.ts`). On first load it fires 9 parallel category/macro searches (breakfast, lunch, dinner, snack, dessert, drink, high-protein, high-carb, high-fat), deduplicates, and caches the combined list in `localStorage` for **7 days** to stay within Spoonacular's free-tier daily point budget. These recipes are tagged `creatorId: '__recommended__'` so the UI shows the MacroMenu logo instead of a user avatar and disables edit/delete on them.
 
 ### Profile & macro target calculator
-`Profile.tsx` is both the identity editor (name/avatar) and the fitness-goal form. It computes:
+`Profile.tsx` is both the identity editor (name/avatar) and the fitness-goal form. The actual math lives in [`lib/macroTargets.ts`](src/renderer/src/lib/macroTargets.ts)'s `calcMacroTargets()`:
 - **BMR** via the Mifflin-St Jeor equation
 - **TDEE** = BMR × activity multiplier
 - A **daily calorie target** that bridges current → goal weight/body-fat over the chosen timeframe, using ~7700 kcal/kg for fat tissue and ~2500 kcal/kg for lean tissue, floored at 1200 kcal/day
 - **Protein** at 2.2 g/kg of lean mass, **fat** at 25% of calories, **carbs** filling the remainder
 
-This used to be duplicated in a `GroupMembers.tsx` modal so every member's targets could be shown at a glance; that modal was retired when the Groups page (§9) took over member management — `GroupPage.tsx`'s Members tab shows names/roles, not macro targets, so each member still checks their own goals via the Profile modal.
+This used to be duplicated in a `GroupMembers.tsx` modal so every member's targets could be shown at a glance; that modal was retired when the Groups page (§9) took over member management — `GroupPage.tsx`'s Members tab shows names/roles, not macro targets, so each member still checks their own goals via the Profile modal. The calculation itself was extracted to `macroTargets.ts` once Daily Log and the Coach Dashboard (§10) needed the exact same numbers, so there's now exactly one implementation, imported by all three.
 
 ### Groups: the "Groups" page
 Reachable via the header's Groups button (a `Users` icon, badged with a pending-request count for leaders/co-leaders). Create a group, or request to join one by code and wait for approval — see §9 for the full roles/requests system this replaced the old one-tab "Group Sharing" section with.
 
+### My Log (daily food diary)
+Reachable via the header's clipboard icon, `DailyLogView.tsx` is a per-day log of what you actually ate, grouped into Breakfast/Lunch/Dinner/Snack, with date navigation and a running total vs. your `Profile.tsx` macro targets. Logging an entry either picks from your own/coach/saved recipes (macros copied in automatically) or accepts freeform numbers. See §10 — this is the data source the Coach Dashboard reads for a client.
+
+### Coach Dashboard & recipe sharing
+Coach accounts (§10) get an extra header button (dumbbell icon, badged with pending link requests) opening `CoachDashboard.tsx`: your shareable coach code, incoming client link requests, and a grid of linked clients showing target-vs-actual-today at a glance. Clicking a client opens `ClientDetail.tsx` — their full daily log (read-only) plus a message thread. From your own recipes, a **Send to Client** button (`MenuCard.tsx`, coach accounts only) opens `SendToClientModal.tsx` to push a snapshot to one linked client; they see it under a **From Coach** filter with a distinguishing badge.
+
 ### Settings menu
-`Settings.tsx` — reachable via the gear icon in the header — houses: **Edit Profile** (opens the Profile modal — see §8), backup/restore (exports/imports recipes + profiles as a JSON file, solo mode's "portable data" story since group data already lives in Supabase), a service-worker update check, and Sign Out. Group management (members, requests, roles, leaving/deleting a group) lives entirely in the Groups page now, not here — see §9.
+`Settings.tsx` — reachable via the gear icon in the header — houses: **Edit Profile** (opens the Profile modal — see §8), a **Coach** section for normal accounts (enter a coach's code to request linking, see pending/linked status, unlink — §10), backup/restore (exports/imports recipes + profiles as a JSON file, solo mode's "portable data" story since group data already lives in Supabase), a service-worker update check, and Sign Out. Group management (members, requests, roles, leaving/deleting a group) lives entirely in the Groups page now, not here — see §9.
 
 ### Account / Auth
-`AuthScreen.tsx` handles Supabase email/password sign-up and sign-in. See §8 for the specific bug that used to make this misbehave and how it's fixed now.
+`AuthScreen.tsx` handles Supabase email/password sign-up and sign-in, plus (§10) the Normal/Coach account-type choice at signup. See §8 for the specific bug that used to make sign-up misbehave and how it's fixed now.
 
 ## 8. Recently added: one-time account setup
 
@@ -193,9 +220,34 @@ Reachable via the header's Groups button (a `Users` icon, badged with a pending-
 - `Profile.tsx`'s old "Group Sharing" tab and `Settings.tsx`'s old "Group" section (View Members / Copy Code / Leave Group) were removed — all superseded by the Groups page.
 - The old `GroupMembers.tsx` modal was deleted; its "member + their macro targets" view didn't carry over role information, so the Members tab in `GroupPage.tsx` replaces it with names/roles instead.
 
-**Setup required:** run [`supabase/groups_v2.sql`](supabase/groups_v2.sql) once in the Supabase SQL editor before using Group mode again — it drops the old `profiles` table and creates everything Groups v2 needs. See §11 for what it contains.
+**Setup required:** run [`supabase/groups_v2.sql`](supabase/groups_v2.sql) once in the Supabase SQL editor before using Group mode again — it drops the old `profiles` table and creates everything Groups v2 needs. See §12 for what it contains.
 
-## 10. Environment variables
+## 10. Recently added: Coach Mode
+
+**The ask.** A second account type — Coach — that can link to multiple clients (mirroring the code+approval pairing pattern from Groups v2, §9, but for a directional 1-coach-to-many relationship instead of a peer group), see each client's real daily macro intake, push their own recipes directly to a client, and message a linked client 1:1.
+
+**The prerequisite nothing else provided: a real food diary.** Before this, MacroMenu had no concept of "what did I actually eat" — the tray is meal-planning scratch state that resets on reload. "Target vs. actual today" and a "detailed daily log" are meaningless without genuine logged data, so this shipped a full log-a-meal flow (`DailyLogView.tsx` / `store/foodLog.ts`) as the foundation everything else reads from — including for solo/normal accounts with no coach at all, since it's just a useful feature on its own.
+
+**Account type is chosen once, at signup.** `AuthScreen.tsx` shows a Normal/Coach picker only in signup mode (§8's account creation flow is otherwise unchanged) and stashes the choice in `localStorage['macromenu_pending_account_type']`; `myProfile.ts`'s `createProfile()` reads and clears it when the profile row is actually created, generating a 6-char shareable `coach_code` (same shape as a group invite code) if the choice was `'coach'`. There's currently no way to change account type after signup.
+
+**Linking mirrors Groups' request/approve pattern, not its role system.** A client calls `request_coach_link(code)`; the coach accepts or declines via `accept_coach_link`/`decline_coach_link`. Unlike Groups there are no roles or slot limits here — a coach either has a client linked or doesn't — so `coach_links`/`coach_link_requests` (see `supabase/coach_mode.sql`) are much simpler tables than `group_members`/`group_join_requests`. Either party can unlink directly (a plain RLS-checked delete, no RPC needed — unlinking isn't a privileged action the way accepting a request is).
+
+**Why food logs and shared recipes don't need RPC functions.** Groups v2 needed `security definer` functions for actions like accepting a join request, because those checks span *other people's* rows (verifying the caller's role before letting them act on someone else's data). Logging a meal or sending a recipe is simpler: "insert a row you're allowed to insert" is exactly what RLS `with check` clauses are for — `own_food_log` lets you touch only your own `user_id`, `coach_sends_to_own_client` checks a `coach_links` row exists before allowing the insert. The one exception is reading: `coach_reads_client_food_log` is a second, additive `select` policy that lets a coach read (never write) a linked client's log.
+
+**Recipe sharing is a snapshot, not a live link.** `sendRecipeToClient()` (`store/coachStore.ts`) copies the full `Recipe` object into a `coach_shared_recipes.recipe_data` jsonb column, stamping `creatorId: '__coach__'` plus the coach's name/avatar first — the same "denormalize at write time" approach `saved_recipes.recipe_data` already used. That means it works regardless of whether the coach's own recipe lives in local storage (solo mode) or Supabase (group mode), and editing the coach's original afterward doesn't retroactively change copies already sent. Received recipes show up client-side via `useCoachRecipes()` under a new **From Coach** filter (`RecipeSource` gained a `'coach'` value alongside `'my' | 'recommended' | 'saved'`), tagged with a `Dumbbell` badge exactly like `'__recommended__'` recipes get the app-logo badge — and, like recommended recipes, they can be saved but never edited/deleted by the recipient (`MenuCard.tsx`/`RecipeDetail.tsx` check `!isRecommended && !isFromCoach` before showing those buttons).
+
+**What changed in code:**
+- [`store/coachStore.ts`](src/renderer/src/store/coachStore.ts) — `useCoachLink` (client side: my coach + my requests), `useCoachClients` (coach side: linked clients + pending requests, plus a `lastActiveAt` per client derived from their most recent `food_logs` row), `useCoachRecipes` (client side: recipes sent to me), and `sendRecipeToClient()`.
+- [`store/foodLog.ts`](src/renderer/src/store/foodLog.ts) — `useFoodLog(userId, date)`, deliberately generic: the coach dashboard calls it with a client's id, everyone else calls it with their own. RLS decides what's actually returned either way.
+- [`store/coachMessages.ts`](src/renderer/src/store/coachMessages.ts) — `useCoachMessages(coachId, clientId, myUserId)`, realtime message list + send + mark-read.
+- [`components/DailyLogView.tsx`](src/renderer/src/components/DailyLogView.tsx), [`CoachDashboard.tsx`](src/renderer/src/components/CoachDashboard.tsx) + [`ClientDetail.tsx`](src/renderer/src/components/ClientDetail.tsx), [`MessageThread.tsx`](src/renderer/src/components/MessageThread.tsx) (reused by both sides), [`SendToClientModal.tsx`](src/renderer/src/components/SendToClientModal.tsx) — see §7's feature-guide entries for what each does.
+- [`lib/macroTargets.ts`](src/renderer/src/lib/macroTargets.ts) — `Profile.tsx`'s calculator, extracted so Daily Log and the Coach Dashboard read identical numbers instead of a third copy-paste. [`lib/youtube.ts`](src/renderer/src/lib/youtube.ts) — turns a YouTube watch/share URL into an embeddable one; non-YouTube video links fall back to a plain outbound link since arbitrary sites usually block iframe embedding.
+- `RecipeForm.tsx`/`RecipeDetail.tsx` gained the optional `videoUrl` field and its playback UI; `groupStore.ts` was updated to round-trip `video_url` for group-mode recipes (solo-mode and coach-shared recipes needed no changes — they already serialize the whole `Recipe` object, so a new optional field just comes along for free).
+- `Settings.tsx` gained a "Coach" section (normal accounts only) for entering a coach's code / seeing link status / unlinking.
+
+**Setup required:** run [`supabase/coach_mode.sql`](supabase/coach_mode.sql) once in the Supabase SQL editor (after `groups_v2.sql`) before using any of this. See §12.
+
+## 11. Environment variables
 
 Copy `.env.example` to `.env` (see [`.env.example`](.env.example)):
 
@@ -207,11 +259,11 @@ Copy `.env.example` to `.env` (see [`.env.example`](.env.example)):
 
 `VITE_*` variants are the browser-bundled copies (used when building for the web/PWA, since Vite only exposes `VITE_`-prefixed vars to client code); the non-prefixed ones are read server-side by the Electron main process so the key never ships in the bundle.
 
-## 11. Supabase schema reference
+## 12. Supabase schema reference
 
-Only needed if you're wiring up Supabase. Three groups of tables:
+Only needed if you're wiring up Supabase. Four groups of tables:
 
-**Account tables** (§6-B, solo mode with login) — inferred from the columns `myProfile.ts` reads/writes; the important part is the RLS policy being keyed to `auth.uid()`, which is exactly what §8's bug hinges on:
+**Account tables** (§6-B, solo mode with login) — inferred from the columns `myProfile.ts` reads/writes; the important part is the RLS policy being keyed to `auth.uid()`, which is exactly what §8's bug hinges on. `coach_mode.sql` (below) later adds `account_type` and `coach_code` columns to this same table:
 
 ```sql
 create table public.user_profiles (
@@ -241,6 +293,12 @@ create policy "update_own_profile" on public.user_profiles
 - Locks `groups`/`group_members`/`group_join_requests`/`recipes` down with RLS policies keyed on actual group membership (`auth.uid()` via `group_members`), replacing the old fully-open `using (true)` policies.
 - Defines every RPC function referenced by `groupAdmin.ts` (`create_group`, `request_to_join_group`, `accept_join_request`, `kick_member`, `transfer_leadership`, …) as `security definer`, and enables realtime on `group_members`/`group_join_requests`.
 
+**Coach Mode tables** (§10) — also checked into the repo, in [`supabase/coach_mode.sql`](supabase/coach_mode.sql); run it once, after `groups_v2.sql`. It:
+- Adds `account_type`/`coach_code` to `user_profiles`, plus a `select` policy letting a coach and their linked clients read (never write) each other's basic profile.
+- Creates `coach_links` and `coach_link_requests` (mirroring `group_members`/`group_join_requests`'s shape, but with no roles or slots), `food_logs` (the daily diary — RLS lets you touch only your own rows, plus a second `select` policy letting a coach read a linked client's), `coach_shared_recipes` (a coach pushing a recipe snapshot to one client), and `coach_messages` (1:1 chat, insert-gated on an active `coach_links` row existing).
+- Defines the four link-request RPC functions (`request_coach_link`, `accept_coach_link`, `decline_coach_link`, `cancel_coach_link_request`) as `security definer`; everything else (logging a meal, sending a recipe, messaging, unlinking) is a plain RLS-checked table operation — see §10 for why those didn't need RPCs the way Groups' did.
+- Adds a `video_url` column to `recipes` (group-mode recipe video links) and enables realtime on `coach_link_requests`/`coach_links`/`food_logs`/`coach_shared_recipes`/`coach_messages`.
+
 **`saved_recipes` table** (used by `savedRecipes.ts`) — inferred from the columns the code reads/writes, not checked in as a migration:
 
 ```sql
@@ -260,9 +318,9 @@ create policy "open_saved_recipes" on public.saved_recipes for all using (true) 
 alter publication supabase_realtime add table public.saved_recipes;
 ```
 
-> The `saved_recipes`/`user_profiles` definitions above aren't checked into the repo as migration files — they're reconstructed here from what the code reads and writes, so treat them as a starting point and adjust to whatever you actually provisioned in your Supabase dashboard. `groups_v2.sql` is the one schema file that *is* authoritative and versioned.
+> The `saved_recipes`/`user_profiles` definitions above aren't checked into the repo as migration files — they're reconstructed here from what the code reads and writes, so treat them as a starting point and adjust to whatever you actually provisioned in your Supabase dashboard. `groups_v2.sql` and `coach_mode.sql` are the two schema files that *are* authoritative and versioned.
 
-## 12. Running & building
+## 13. Running & building
 
 ```bash
 npm install

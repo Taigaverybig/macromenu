@@ -11,10 +11,29 @@
  *   - Falls back to localStorage only (solo/offline mode)
  */
 import { useState, useEffect } from 'react'
-import { UserProfile, ProfileData } from '../types'
+import { UserProfile, ProfileData, AccountType } from '../types'
 import { supabase } from './supabase'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+
+// Set by AuthScreen right before a fresh signup hands off to onSignedIn, so
+// SetupProfile's createProfile() knows which account type was chosen without
+// threading a prop through the auth → profile chain.
+const PENDING_ACCOUNT_TYPE_KEY = 'macromenu_pending_account_type'
+
+function takePendingAccountType(): AccountType {
+  const val = localStorage.getItem(PENDING_ACCOUNT_TYPE_KEY)
+  localStorage.removeItem(PENDING_ACCOUNT_TYPE_KEY)
+  return val === 'coach' ? 'coach' : 'normal'
+}
+
+/** 6-char uppercase + digit code, no ambiguous chars — same shape as group invite codes. */
+function generateCoachCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  let code = ''
+  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)]
+  return code
+}
 
 /** Returns the localStorage key for a given user (or the legacy key for offline). */
 function cacheKey(authUserId: string | null) {
@@ -52,6 +71,8 @@ function rowToProfile(id: string, row: Record<string, unknown>): UserProfile {
     profileData: (row.profile_data as ProfileData | null) ?? null,
     favorites:   (row.favorites as string[]) ?? [],
     createdAt:   (row.created_at as string) ?? new Date().toISOString(),
+    accountType: (row.account_type as AccountType) || 'normal',
+    coachCode:   (row.coach_code as string | null) ?? null,
   }
 }
 
@@ -102,6 +123,8 @@ export function useMyProfile(authUserId: string | null) {
         avatar:       p.avatar,
         profile_data: p.profileData,
         favorites:    p.favorites,
+        account_type: p.accountType,
+        coach_code:   p.coachCode,
         updated_at:   new Date().toISOString(),
       }).then(({ error }) => {
         if (error) console.error('Failed to sync profile to Supabase:', error.message)
@@ -113,6 +136,7 @@ export function useMyProfile(authUserId: string | null) {
 
   /** First-run: create the profile (called from SetupProfile screen). */
   function createProfile(name: string, avatar: string | null): UserProfile {
+    const accountType = takePendingAccountType()
     const p: UserProfile = {
       id:          authUserId ?? crypto.randomUUID(),
       name,
@@ -120,6 +144,8 @@ export function useMyProfile(authUserId: string | null) {
       profileData: null,
       favorites:   [],
       createdAt:   new Date().toISOString(),
+      accountType,
+      coachCode:   accountType === 'coach' ? generateCoachCode() : null,
     }
     save(p)
     return p

@@ -130,6 +130,70 @@
   color: #6b7280;
 }
 
+/* ── Coach linking ───────────────────────────────────────────────────────── */
+.unlinkBtn {
+  margin-left: auto;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.08);
+  border: none;
+  color: #d1d5db;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.unlinkBtn:hover { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+
+.coachCodeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem 0.875rem;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 0.75rem;
+  margin-bottom: 0.4rem;
+}
+
+.coachCodeInput {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-family: 'Courier New', monospace;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  padding: 0.5rem 0.6rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.5rem;
+  color: #fff;
+  outline: none;
+}
+.coachCodeInput:focus { border-color: #dc2626; }
+.coachCodeInput::placeholder { letter-spacing: normal; font-family: inherit; font-weight: 400; color: #4b5563; }
+
+.coachCodeBtn {
+  padding: 0.5rem 1rem;
+  background: #dc2626;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.82rem;
+  border: none;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.coachCodeBtn:hover:not(:disabled) { background: #ef4444; }
+.coachCodeBtn:disabled { opacity: 0.5; cursor: default; }
+
+.coachCodeError {
+  width: 100%;
+  margin: 0;
+  font-size: 0.75rem;
+  color: #f87171;
+}
+
 /* ── Spinner ─────────────────────────────────────────────────────────────── */
 @keyframes spin {
   to { transform: rotate(360deg); }

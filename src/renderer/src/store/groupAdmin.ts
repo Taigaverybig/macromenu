@@ -61,6 +61,8 @@ async function fetchProfilesByIds(ids: string[]): Promise<Map<string, UserProfil
       profileData: (row.profile_data as UserProfile['profileData']) ?? null,
       favorites:   (row.favorites as string[]) ?? [],
       createdAt:   (row.created_at as string) ?? new Date().toISOString(),
+      accountType: (row.account_type as UserProfile['accountType']) || 'normal',
+      coachCode:   (row.coach_code as string | null) ?? null,
     })
   }
   return map
@@ -100,6 +102,8 @@ export function useGroupMembership(groupId: string, authUserId: string | null) {
         profileData: p?.profileData ?? null,
         favorites:   p?.favorites ?? [],
         createdAt:   p?.createdAt ?? '',
+        accountType: p?.accountType ?? 'normal',
+        coachCode:   p?.coachCode ?? null,
         role:        r.role as GroupRole,
         joinedAt:    r.joined_at as string,
       }

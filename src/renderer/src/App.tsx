@@ -6,6 +6,7 @@ import { useRecommendedRecipes } from './store/recommendedRecipes'
 import { useSavedRecipes, SavedStore } from './store/savedRecipes'
 import { useGroupRecipes } from './store/groupStore'
 import { useGroupMembership } from './store/groupAdmin'
+import { useCoachLink, useCoachClients, useCoachRecipes } from './store/coachStore'
 import { supabase } from './store/supabase'
 import MenuCard from './components/MenuCard'
 import RecipeDetail from './components/RecipeDetail'
@@ -16,9 +17,12 @@ import AuthScreen from './components/AuthScreen'
 import Profile from './components/Profile'
 import GroupPage from './components/GroupPage'
 import Settings from './components/Settings'
+import DailyLogView from './components/DailyLogView'
+import CoachDashboard from './components/CoachDashboard'
+import SendToClientModal from './components/SendToClientModal'
 import {
   Plus, Search, UtensilsCrossed, Heart, X, Settings as SettingsIcon, SlidersHorizontal, Sparkles, Bookmark, Users,
-  Download, RefreshCw,
+  Download, RefreshCw, ClipboardList, Dumbbell,
 } from 'lucide-react'
 import styles from './App.module.css'
 
@@ -332,7 +336,7 @@ interface MainAppProps {
   groupCode?: string               // shown in header when in group mode
 }
 
-type RecipeSource = 'my' | 'recommended' | 'saved'
+type RecipeSource = 'my' | 'recommended' | 'saved' | 'coach'
 
 function MainApp({
   recipes, addRecipe, updateRecipe, deleteRecipe,
@@ -350,6 +354,9 @@ function MainApp({
   const [showGroupPage,     setShowGroupPage]     = useState(false)
   const [showSettings,      setShowSettings]      = useState(false)
   const [showFilters,      setShowFilters]      = useState(false)
+  const [showDailyLog,      setShowDailyLog]      = useState(false)
+  const [showCoachDashboard, setShowCoachDashboard] = useState(false)
+  const [sendRecipeTarget,  setSendRecipeTarget]  = useState<Recipe | null>(null)
   const [recipeSource,     setRecipeSource]     = useState<RecipeSource>('my')
   const [showMyRecipes,    setShowMyRecipes]    = useState(true)
   const [showGroupRecipes, setShowGroupRecipes] = useState(true)
@@ -358,10 +365,17 @@ function MainApp({
   // Recommended recipes (Spoonacular, cached 7 days)
   const recommended = useRecommendedRecipes()
 
+  // ── Coach Mode ─────────────────────────────────────────────────────────────
+  const isCoach        = activeProfile?.accountType === 'coach'
+  const coachLink      = useCoachLink(activeProfile?.id ?? null)      // my coach (if I'm a client)
+  const coachClients   = useCoachClients(activeProfile?.id ?? null)   // my clients (if I'm a coach)
+  const coachRecipes   = useCoachRecipes(activeProfile?.id ?? null)   // recipes sent to me
+
   // Pick recipe pool based on the active source + my/group sub-filters
   const recipePool: Recipe[] = (() => {
     if (recipeSource === 'recommended') return recommended.recipes
     if (recipeSource === 'saved') return savedStore.savedRecipes
+    if (recipeSource === 'coach') return coachRecipes.recipes
     // 'my' source — in group mode apply my/group creator filter
     if (!isGroupMode || (showMyRecipes && showGroupRecipes)) return recipes
     if (!showMyRecipes && !showGroupRecipes) return []
@@ -550,6 +564,32 @@ function MainApp({
               )}
             </button>
 
+            {/* My Log — daily food diary */}
+            <button
+              onClick={() => setShowDailyLog(true)}
+              className={styles.backupBtn}
+              title="My Log"
+            >
+              <ClipboardList size={15} />
+            </button>
+
+            {/* Coach Dashboard — coach accounts only */}
+            {isCoach && (
+              <button
+                onClick={() => setShowCoachDashboard(true)}
+                className={styles.backupBtn}
+                title="Coach Dashboard"
+                style={{ position: 'relative' }}
+              >
+                <Dumbbell size={15} />
+                {coachClients.pendingRequests.length > 0 && (
+                  <span className={styles.filtersBadge} style={{ position: 'absolute', top: -6, right: -6 }}>
+                    {coachClients.pendingRequests.length}
+                  </span>
+                )}
+              </button>
+            )}
+
             {/* Settings — houses backup, update, sign out */}
             <button
               onClick={() => setShowSettings(true)}
@@ -625,6 +665,12 @@ function MainApp({
                   <button onClick={() => setRecipeSource('my')}><X size={10} /></button>
                 </span>
               )}
+              {recipeSource === 'coach' && (
+                <span className={styles.activeChip}>
+                  From Coach
+                  <button onClick={() => setRecipeSource('my')}><X size={10} /></button>
+                </span>
+              )}
               {recipeSource === 'my' && isGroupMode && showMyRecipes && !showGroupRecipes && (
                 <span className={styles.activeChip}>
                   My recipes only
@@ -691,6 +737,14 @@ function MainApp({
                 >
                   <Bookmark size={12} /> Saved
                 </button>
+                {coachLink.coach && (
+                  <button
+                    className={[styles.filterChip, recipeSource === 'coach' ? styles.filterChipRecommended : ''].filter(Boolean).join(' ')}
+                    onClick={() => setRecipeSource('coach')}
+                  >
+                    <Dumbbell size={12} /> From Coach
+                  </button>
+                )}
               </div>
               {recommended.error && recipeSource === 'recommended' && (
                 <p style={{ fontSize: '0.75rem', color: '#f87171', margin: '0.25rem 0 0' }}>
@@ -807,6 +861,8 @@ function MainApp({
                 onUnsave={() => savedStore.unsaveRecipe(recipe.id)}
                 savers={savedStore.saversMap.get(recipe.id)}
                 recipeSource={recipeSource}
+                canSendToClient={isCoach && recipeSource === 'my' && coachClients.clients.length > 0}
+                onSendToClient={setSendRecipeTarget}
               />
             ))}
           </div>
@@ -853,12 +909,45 @@ function MainApp({
       {showSettings && (
         <Settings
           checking={checking}
+          accountType={activeProfile?.accountType ?? 'normal'}
+          coachLink={coachLink}
           onExport={handleExport}
           onImport={handleImport}
           onCheckUpdate={handleCheckUpdate}
           onSignOut={onSignOut}
           onEditProfile={() => setShowProfile(true)}
           onClose={() => setShowSettings(false)}
+        />
+      )}
+
+      {showDailyLog && activeProfile && (
+        <DailyLogView
+          userId={activeProfile.id}
+          profileData={activeProfile.profileData}
+          pickableRecipes={dedupeRecipes([...recipes, ...coachRecipes.recipes, ...savedStore.savedRecipes])}
+          coach={coachLink.coach}
+          onClose={() => setShowDailyLog(false)}
+        />
+      )}
+
+      {showCoachDashboard && isCoach && activeProfile && (
+        <CoachDashboard
+          coachId={activeProfile.id}
+          coachName={activeProfile.name}
+          coachAvatar={activeProfile.avatar}
+          coachCode={activeProfile.coachCode}
+          onClose={() => setShowCoachDashboard(false)}
+        />
+      )}
+
+      {sendRecipeTarget && activeProfile && (
+        <SendToClientModal
+          recipe={sendRecipeTarget}
+          clients={coachClients.clients}
+          coachId={activeProfile.id}
+          coachName={activeProfile.name}
+          coachAvatar={activeProfile.avatar}
+          onClose={() => setSendRecipeTarget(null)}
         />
       )}
 
@@ -871,4 +960,9 @@ function MainApp({
       )}
     </div>
   )
+}
+
+function dedupeRecipes(recipes: Recipe[]): Recipe[] {
+  const seen = new Set<string>()
+  return recipes.filter(r => { if (seen.has(r.id)) return false; seen.add(r.id); return true })
 }
