@@ -174,13 +174,31 @@ export default function GroupPage({ groupId, myProfileId, membership: m, onEnter
 
   // ── In-group view ────────────────────────────────────────────────────────
 
+  function handleQuickLeave() {
+    if (!m.group) return
+    if (m.myRole === 'leader') {
+      alert(`You're the leader of "${m.group.name}" — promote another member first (Settings tab), then you can leave.`)
+      return
+    }
+    if (confirm(`Leave "${m.group.name}"?`)) m.leaveGroup().then(onLeftGroup)
+  }
+
   function renderOverview() {
     if (!m.group) return null
     const count = m.members.length
     const full = m.group.maxMembers !== null && count >= m.group.maxMembers
     return (
       <div className={styles.card}>
-        <h2 className={styles.groupName}>{m.group.name}</h2>
+        <div className={styles.overviewHeader}>
+          <h2 className={styles.groupName}>{m.group.name}</h2>
+          <button
+            className={styles.leaveIconBtn}
+            title={m.myRole === 'leader' ? 'Transfer leadership before leaving' : 'Leave group'}
+            onClick={handleQuickLeave}
+          >
+            <X size={16} />
+          </button>
+        </div>
         {m.group.description && <p className={styles.groupDesc}>{m.group.description}</p>}
 
         <div className={styles.codeRow}>

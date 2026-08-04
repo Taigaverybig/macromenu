@@ -91,6 +91,12 @@ export default function App() {
   // pending-request badge work the same whether or not you're in a group yet.
   const groupMembership = useGroupMembership(groupId, authUserId)
 
+  // Lifted out of MainApp (rather than local state there) because creating or
+  // entering a group changes `groupId`, which swaps SoloApp for GroupApp — a
+  // full remount that would otherwise silently close this modal right when
+  // the user most wants to see the group they just joined/created.
+  const [showGroupPage, setShowGroupPage] = useState(false)
+
   // ── PWA install prompt ───────────────────────────────────────────────────
   const installPrompt = useRef<any>(null)
   const [showInstallBanner, setShowInstallBanner] = useState(false)
@@ -180,6 +186,8 @@ export default function App() {
         onSwitchGroup={handleLeaveGroup}
         onEnterGroup={handleGroupSelect}
         onSignOut={handleSignOut}
+        showGroupPage={showGroupPage}
+        setShowGroupPage={setShowGroupPage}
       />
     )
   }
@@ -193,6 +201,8 @@ export default function App() {
       onSwitchGroup={handleLeaveGroup}
       onEnterGroup={handleGroupSelect}
       onSignOut={handleSignOut}
+      showGroupPage={showGroupPage}
+      setShowGroupPage={setShowGroupPage}
     />
   )
 }
@@ -209,9 +219,11 @@ interface SoloAppProps {
   onSwitchGroup: () => void
   onEnterGroup: (groupId: string, code?: string) => void
   onSignOut: () => void
+  showGroupPage: boolean
+  setShowGroupPage: (show: boolean) => void
 }
 
-function SoloApp({ authUserId, groupId, groupMembership, installBanner, onSwitchGroup, onEnterGroup, onSignOut }: SoloAppProps) {
+function SoloApp({ authUserId, groupId, groupMembership, installBanner, onSwitchGroup, onEnterGroup, onSignOut, showGroupPage, setShowGroupPage }: SoloAppProps) {
   const myProfile   = useMyProfile(authUserId)
   const savedStore  = useSavedRecipes(myProfile.profile ?? null, undefined)
   const recipeStore = useRecipes()
@@ -246,6 +258,8 @@ function SoloApp({ authUserId, groupId, groupMembership, installBanner, onSwitch
       onUpdateIdentity={myProfile.updateIdentity}
       onToggleFavorite={myProfile.toggleFavorite}
       favorites={myProfile.profile.favorites}
+      showGroupPage={showGroupPage}
+      setShowGroupPage={setShowGroupPage}
     />
   )
 }
@@ -262,9 +276,11 @@ interface GroupAppProps {
   onSwitchGroup: () => void
   onEnterGroup: (groupId: string, code?: string) => void
   onSignOut: () => void
+  showGroupPage: boolean
+  setShowGroupPage: (show: boolean) => void
 }
 
-function GroupApp({ authUserId, groupId, groupMembership, installBanner, onSwitchGroup, onEnterGroup, onSignOut }: GroupAppProps) {
+function GroupApp({ authUserId, groupId, groupMembership, installBanner, onSwitchGroup, onEnterGroup, onSignOut, showGroupPage, setShowGroupPage }: GroupAppProps) {
   const myProfile  = useMyProfile(authUserId)
   const savedStore = useSavedRecipes(myProfile.profile ?? null, groupId)
   const groupCode  = localStorage.getItem('macromenu_group_code') ?? ''
@@ -307,6 +323,8 @@ function GroupApp({ authUserId, groupId, groupMembership, installBanner, onSwitc
       onToggleFavorite={myProfile.toggleFavorite}
       favorites={myProfile.profile.favorites}
       groupCode={groupCode}
+      showGroupPage={showGroupPage}
+      setShowGroupPage={setShowGroupPage}
     />
   )
 }
@@ -334,6 +352,8 @@ interface MainAppProps {
   onToggleFavorite: (recipeId: string) => void
   favorites: string[]
   groupCode?: string               // shown in header when in group mode
+  showGroupPage: boolean
+  setShowGroupPage: (show: boolean) => void
 }
 
 type RecipeSource = 'my' | 'recommended' | 'saved' | 'coach'
@@ -344,14 +364,13 @@ function MainApp({
   onEnterGroup, onLeaveGroup, onSignOut,
   savedStore,
   onSaveProfileData, onUpdateIdentity, onToggleFavorite,
-  favorites, groupCode,
+  favorites, groupCode, showGroupPage, setShowGroupPage,
 }: MainAppProps) {
   const [search,            setSearch]            = useState('')
   const [activeCategory,    setActiveCategory]    = useState<Category>('All')
   const [macroFilters,      setMacroFilters]      = useState<Set<MacroFilter>>(new Set())
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false)
   const [showProfile,       setShowProfile]       = useState(false)
-  const [showGroupPage,     setShowGroupPage]     = useState(false)
   const [showSettings,      setShowSettings]      = useState(false)
   const [showFilters,      setShowFilters]      = useState(false)
   const [showDailyLog,      setShowDailyLog]      = useState(false)
@@ -553,7 +572,7 @@ function MainApp({
             <button
               onClick={() => setShowGroupPage(true)}
               className={styles.backupBtn}
-              title="Groups"
+              title={groupMembership.group ? `Group: ${groupMembership.group.name}` : 'Groups'}
               style={{ position: 'relative' }}
             >
               <Users size={15} />
