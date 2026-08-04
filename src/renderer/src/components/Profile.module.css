@@ -105,13 +105,32 @@
 }
 .avatarEdit:hover .avatarEditOverlay,
 .avatarEdit:active .avatarEditOverlay { opacity: 1; }
+.identityCol {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
 .nameInput {
-  flex: 1; background: rgba(255,255,255,0.06);
+  background: rgba(255,255,255,0.06);
   border: 1px solid rgba(255,255,255,0.1); border-radius: 0.5rem;
   color: #fff; font-size: 0.95rem; font-weight: 600;
   padding: 0.5rem 0.75rem; outline: none;
 }
 .nameInput:focus { border-color: #e53e3e; }
+
+.idLabel {
+  font-family: 'Courier New', monospace;
+  font-size: 0.68rem;
+  color: #6b7280;
+  padding: 0 0.75rem;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.idLabel:hover { color: #9ca3af; }
 
 /* ── Section titles ─────────────────────────────────────────── */
 .sectionTitle {

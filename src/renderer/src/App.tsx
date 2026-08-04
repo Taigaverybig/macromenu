@@ -906,6 +906,7 @@ function MainApp({
       {showProfile && activeProfile && (
         <Profile
           initial={activeProfile.profileData}
+          profileId={activeProfile.id}
           profileName={activeProfile.name}
           profileAvatar={activeProfile.avatar}
           onSave={onSaveProfileData}

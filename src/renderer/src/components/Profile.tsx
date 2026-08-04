@@ -6,6 +6,7 @@ import styles from './Profile.module.css'
 
 interface Props {
   initial: ProfileData | null
+  profileId?: string
   profileName?: string
   profileAvatar?: string | null
   onSave: (data: ProfileData) => void
@@ -52,7 +53,7 @@ function bfLabel(bf: number) {
   return 'High'
 }
 
-export default function Profile({ initial, profileName, profileAvatar, onSave, onUpdateIdentity, onClose }: Props) {
+export default function Profile({ initial, profileId, profileName, profileAvatar, onSave, onUpdateIdentity, onClose }: Props) {
   const [form, setForm] = useState<ProfileData>(initial ?? DEFAULT_FORM)
 
   // Identity editing (name + avatar)
@@ -137,14 +138,25 @@ export default function Profile({ initial, profileName, profileAvatar, onSave, o
                   onChange={handleAvatarFile}
                   style={{ display: 'none' }}
                 />
-                <input
-                  className={styles.nameInput}
-                  value={editName}
-                  onChange={e => setEditName(e.target.value)}
-                  onBlur={handleNameBlur}
-                  maxLength={30}
-                  placeholder="Your name"
-                />
+                <div className={styles.identityCol}>
+                  <input
+                    className={styles.nameInput}
+                    value={editName}
+                    onChange={e => setEditName(e.target.value)}
+                    onBlur={handleNameBlur}
+                    maxLength={30}
+                    placeholder="Your name"
+                  />
+                  {profileId && (
+                    <span
+                      className={styles.idLabel}
+                      title="Tap to copy"
+                      onClick={() => navigator.clipboard.writeText(profileId)}
+                    >
+                      ID: {profileId}
+                    </span>
+                  )}
+                </div>
               </div>
             )}
 
