@@ -63,23 +63,35 @@ alter table public.groups              enable row level security;
 alter table public.group_members       enable row level security;
 alter table public.group_join_requests enable row level security;
 
+-- Helper for the two policies below: a security-definer function that reads
+-- group_members WITHOUT going through group_members' own RLS. Without this,
+-- group_members' select policy would need to query group_members to decide
+-- whether you can query group_members — Postgres does not reliably resolve
+-- that self-reference, and can fail with "infinite recursion detected in
+-- policy for relation group_members". Wrapping the check in a function that
+-- bypasses RLS (it's security definer, owned by a privileged role) breaks
+-- the cycle. This is the pattern Supabase's own docs recommend for any
+-- membership-table policy that needs to reference itself.
+create or replace function public.is_group_member(p_group_id uuid, p_user_id uuid)
+returns boolean
+language sql security definer stable as $$
+  select exists (
+    select 1 from public.group_members
+    where group_id = p_group_id and user_id = p_user_id
+  );
+$$;
+
 -- groups: no direct lookup-by-code (that only happens inside the RPCs below,
 -- so a signed-in user can't enumerate every private group that exists).
 -- Members can read their own group's row.
 drop policy if exists open_groups on public.groups;
 create policy "members_select_group" on public.groups for select
-  using (exists (
-    select 1 from public.group_members m
-    where m.group_id = groups.id and m.user_id = auth.uid()
-  ));
+  using (public.is_group_member(id, auth.uid()));
 
 -- group_members: readable by fellow members of the same group only.
 -- No insert/update/delete policy — all writes go through the functions below.
 create policy "members_select_members" on public.group_members for select
-  using (exists (
-    select 1 from public.group_members m
-    where m.group_id = group_members.group_id and m.user_id = auth.uid()
-  ));
+  using (public.is_group_member(group_id, auth.uid()));
 
 -- group_join_requests: see your own requests, or ones you can act on.
 -- No insert/update policy — all writes go through the functions below.
