@@ -4,13 +4,14 @@
  * Two top-level states:
  *  - No active group (`groupId === 'solo'`): create a group, or request to
  *    join one by code and wait for a leader/co-leader to approve it.
- *  - In a group: Overview / Members / Requests / Settings tabs, with actions
- *    gated by the caller's role (leader > co_leader > member).
+ *  - In a group: Overview / Members / Requests / Chat / Settings tabs, with
+ *    actions gated by the caller's role (leader > co_leader > member).
  */
 import React, { useState } from 'react'
-import { X, Copy, Crown, Shield, Check, Ban } from 'lucide-react'
+import { X, Copy, Crown, Shield, Check, Ban, MessageCircle } from 'lucide-react'
 import { GroupRole } from '../types'
 import { useGroupMembership, getGroupCode } from '../store/groupAdmin'
+import GroupChat from './GroupChat'
 import styles from './GroupPage.module.css'
 
 type Membership = ReturnType<typeof useGroupMembership>
@@ -24,7 +25,7 @@ interface Props {
   onClose: () => void
 }
 
-type Tab = 'overview' | 'members' | 'requests' | 'settings'
+type Tab = 'overview' | 'members' | 'requests' | 'chat' | 'settings'
 
 const ROLE_LABEL: Record<GroupRole, string> = { leader: 'Leader', co_leader: 'Co-Leader', member: 'Member' }
 
@@ -339,12 +340,16 @@ export default function GroupPage({ groupId, myProfileId, membership: m, onEnter
                   {m.pendingRequests.length > 0 && <span className={styles.tabBadge}>{m.pendingRequests.length}</span>}
                 </button>
               )}
+              <button className={`${styles.tab} ${tab === 'chat' ? styles.tabActive : ''}`} onClick={() => setTab('chat')}>
+                <MessageCircle size={13} style={{ verticalAlign: -2, marginRight: 4 }} /> Chat
+              </button>
               <button className={`${styles.tab} ${tab === 'settings' ? styles.tabActive : ''}`} onClick={() => setTab('settings')}>Settings</button>
             </div>
 
             {tab === 'overview' && renderOverview()}
             {tab === 'members'  && renderMembers()}
             {tab === 'requests' && m.isAdmin && renderRequests()}
+            {tab === 'chat'     && myProfileId && <GroupChat groupId={groupId} myUserId={myProfileId} members={m.members} />}
             {tab === 'settings' && renderSettings()}
           </>
         )}

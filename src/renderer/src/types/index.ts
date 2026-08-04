@@ -47,6 +47,14 @@ export interface GroupMember extends UserProfile {
   joinedAt: string
 }
 
+export interface GroupMessage {
+  id: string
+  groupId: string
+  senderId: string
+  body: string
+  sentAt: string
+}
+
 export interface JoinRequest {
   id: string
   groupId: string

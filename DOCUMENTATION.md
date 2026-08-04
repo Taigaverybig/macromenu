@@ -75,6 +75,7 @@ macromenu/
 │     │  ├─ Settings.tsx        Settings modal: edit profile, backup, updates, sign out
 │     │  ├─ GroupSelect.tsx     (legacy) create/join/solo picker, superseded by GroupPage.tsx
 │     │  ├─ GroupPage.tsx       Full-screen group ("clan") management — see §9
+│     │  ├─ GroupChat.tsx       Group-wide chat tab inside GroupPage — see §9
 │     │  ├─ MenuCard.tsx        Recipe card (grid view)
 │     │  ├─ RecipeDetail.tsx    Full recipe view modal
 │     │  ├─ RecipeForm.tsx      Add/edit recipe form, with USDA ingredient search + video link
@@ -97,6 +98,7 @@ macromenu/
 │        ├─ recipes.ts          Solo-mode recipes (Electron API or localStorage)
 │        ├─ groupStore.ts       Group mode: Supabase-backed recipe sync + realtime
 │        ├─ groupAdmin.ts       Group mode: membership, roles, join requests — see §9
+│        ├─ groupMessages.ts    Group-wide chat (realtime, one thread per group) — see §9
 │        ├─ savedRecipes.ts     "Saved" collection (localStorage solo / Supabase group)
 │        ├─ recommendedRecipes.ts  Spoonacular-powered recommendations, 7-day cache
 │        ├─ coachStore.ts       Coach↔client linking + coach recipe sharing — see §10
@@ -104,6 +106,7 @@ macromenu/
 │        └─ coachMessages.ts    1:1 coach↔client messaging — see §10
 ├─ supabase/
 │  ├─ groups_v2.sql             Full schema/RLS/RPC functions for the Groups v2 system — see §9, §12
+│  ├─ group_chat.sql            group_messages table + RLS for the Chat tab — see §9, §12
 │  └─ coach_mode.sql            Full schema/RLS/RPC functions for Coach Mode — see §10, §12
 ```
 
@@ -120,6 +123,7 @@ All shared shapes live in [`types/index.ts`](src/renderer/src/types/index.ts):
 - **`Group`** — `id`, 6-character `code`, `name`, `description`, `maxMembers` (slot cap, `null` = unlimited), `leaderId`.
 - **`GroupMember`** — a `UserProfile` plus `role` (`'leader' | 'co_leader' | 'member'`) and `joinedAt`.
 - **`JoinRequest`** — a pending/resolved request to join a group: `groupId`, `userId`, `status`, timestamps, plus denormalized `name`/`avatar` for display.
+- **`GroupMessage`** — one message in a group's shared chat thread: `groupId`, `senderId`, `body`, `sentAt`.
 - **`MealSlot`** — `'breakfast' | 'lunch' | 'dinner' | 'snack'`.
 - **`FoodLogEntry`** — one logged food-diary item: `userId`, `logDate`, `mealSlot`, `name`, macros, `loggedAt` (§10).
 - **`CoachLink`** / **`CoachLinkRequest`** — an accepted or pending coach↔client pairing (`coachId`, `clientId`, status, timestamps) (§10).
@@ -215,7 +219,8 @@ Coach accounts (§10) get an extra header button (dumbbell icon, badged with pen
 
 **What changed in code:**
 - [`store/groupAdmin.ts`](src/renderer/src/store/groupAdmin.ts) — `useGroupMembership(groupId, authUserId)` loads the current group, its members (with roles), pending requests (if you're an admin), and your own outstanding requests (for the "no group yet" view); all three stay live via realtime subscriptions on `group_members`/`group_join_requests`. Every mutation (`createGroup`, `requestToJoin`, `acceptRequest`, `promote`, `kick`, `transferLeadership`, `updateSettings`, `deleteGroup`, `leaveGroup`, …) is a thin `supabase.rpc(...)` wrapper.
-- [`components/GroupPage.tsx`](src/renderer/src/components/GroupPage.tsx) — the full-screen page itself, opened from the new Groups button in the header (badged with a pending-request count when you're an admin). Two states: a landing view (create/join + your request status) when you're not in a group, and Overview/Members/Requests/Settings tabs when you are, with buttons conditionally rendered based on your role.
+- [`components/GroupPage.tsx`](src/renderer/src/components/GroupPage.tsx) — the full-screen page itself, opened from the new Groups button in the header (badged with a pending-request count when you're an admin). Two states: a landing view (create/join + your request status) when you're not in a group, and Overview/Members/Requests/Chat/Settings tabs when you are, with buttons conditionally rendered based on your role.
+- [`components/GroupChat.tsx`](src/renderer/src/components/GroupChat.tsx) + [`store/groupMessages.ts`](src/renderer/src/store/groupMessages.ts) — the Chat tab: one shared realtime thread all members of a group post to (not the 1:1 coach/client `MessageThread.tsx` — a separate, later addition once groups themselves needed a way for members to talk directly). New messages are appended from the realtime payload instead of re-fetching the whole thread. Schema in [`supabase/group_chat.sql`](supabase/group_chat.sql), which reuses the `is_group_member()` helper added for the RLS-recursion fix below rather than re-deriving membership itself.
 - `groupStore.ts` was trimmed down to just `useGroupRecipes` — recipe sync didn't change.
 - `Profile.tsx`'s old "Group Sharing" tab and `Settings.tsx`'s old "Group" section (View Members / Copy Code / Leave Group) were removed — all superseded by the Groups page.
 - The old `GroupMembers.tsx` modal was deleted; its "member + their macro targets" view didn't carry over role information, so the Members tab in `GroupPage.tsx` replaces it with names/roles instead.
