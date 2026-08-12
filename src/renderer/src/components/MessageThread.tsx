@@ -11,6 +11,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { Send, Paperclip, X, Check } from 'lucide-react'
 import { useCoachMessages } from '../store/coachMessages'
 import { Recipe } from '../types'
+import { isSameLocalDay, formatDateSeparator } from '../lib/chatDates'
 import styles from './MessageThread.module.css'
 
 interface Props {
@@ -89,11 +90,16 @@ export default function MessageThread({
       <div className={styles.messages}>
         {loading && <p className={styles.empty}>Loading…</p>}
         {!loading && messages.length === 0 && <p className={styles.empty}>No messages yet — say hi 👋</p>}
-        {messages.map(m => {
+        {messages.map((m, idx) => {
           const mine = m.senderId === myUserId
           const recipe = m.sharedRecipe
+          const showDateSeparator = idx === 0 || !isSameLocalDay(messages[idx - 1].sentAt, m.sentAt)
           return (
-            <div key={m.id} className={mine ? styles.rowMine : styles.rowTheirs}>
+            <React.Fragment key={m.id}>
+              {showDateSeparator && (
+                <div className={styles.dateSeparator}><span>{formatDateSeparator(m.sentAt)}</span></div>
+              )}
+              <div className={mine ? styles.rowMine : styles.rowTheirs}>
               {recipe ? (
                 <div className={styles.bubbleRecipe}>
                   {!mine && (
@@ -130,7 +136,8 @@ export default function MessageThread({
                   <span className={styles.bubbleTime}>{formatTime(m.sentAt)}</span>
                 </div>
               )}
-            </div>
+              </div>
+            </React.Fragment>
           )
         })}
         <div ref={bottomRef} />

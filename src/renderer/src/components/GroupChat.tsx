@@ -8,6 +8,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { Send } from 'lucide-react'
 import { GroupMember } from '../types'
 import { useGroupMessages } from '../store/groupMessages'
+import { isSameLocalDay, formatDateSeparator } from '../lib/chatDates'
 import styles from './GroupPage.module.css'
 
 interface Props {
@@ -44,27 +45,33 @@ export default function GroupChat({ groupId, myUserId, members }: Props) {
       <div className={styles.chatMessages}>
         {loading && <p className={styles.empty}>Loading…</p>}
         {!loading && messages.length === 0 && <p className={styles.empty}>No messages yet — say hi 👋</p>}
-        {messages.map(msg => {
+        {messages.map((msg, idx) => {
           const mine = msg.senderId === myUserId
           const sender = senderInfo(msg.senderId)
+          const showDateSeparator = idx === 0 || !isSameLocalDay(messages[idx - 1].sentAt, msg.sentAt)
           return (
-            <div key={msg.id} className={mine ? styles.chatGroupMine : styles.chatGroupTheirs}>
-              {!mine && (
-                <div className={styles.chatSenderRow}>
-                  <div className={styles.chatAvatar}>
-                    {sender.avatar
-                      ? <img src={sender.avatar} alt={sender.name} className={styles.avatarImg} />
-                      : <span className={styles.avatarInitial}>{sender.name[0]?.toUpperCase() ?? '?'}</span>
-                    }
-                  </div>
-                  <span className={styles.chatSenderName}>{sender.name}</span>
-                </div>
+            <React.Fragment key={msg.id}>
+              {showDateSeparator && (
+                <div className={styles.chatDateSeparator}><span>{formatDateSeparator(msg.sentAt)}</span></div>
               )}
-              <div className={mine ? styles.chatBubbleMine : styles.chatBubbleTheirs}>
-                <span className={styles.chatBody}>{msg.body}</span>
-                <span className={styles.chatTime}>{formatTime(msg.sentAt)}</span>
+              <div className={mine ? styles.chatGroupMine : styles.chatGroupTheirs}>
+                {!mine && (
+                  <div className={styles.chatSenderRow}>
+                    <div className={styles.chatAvatar}>
+                      {sender.avatar
+                        ? <img src={sender.avatar} alt={sender.name} className={styles.avatarImg} />
+                        : <span className={styles.avatarInitial}>{sender.name[0]?.toUpperCase() ?? '?'}</span>
+                      }
+                    </div>
+                    <span className={styles.chatSenderName}>{sender.name}</span>
+                  </div>
+                )}
+                <div className={mine ? styles.chatBubbleMine : styles.chatBubbleTheirs}>
+                  <span className={styles.chatBody}>{msg.body}</span>
+                  <span className={styles.chatTime}>{formatTime(msg.sentAt)}</span>
+                </div>
               </div>
-            </div>
+            </React.Fragment>
           )
         })}
         <div ref={bottomRef} />

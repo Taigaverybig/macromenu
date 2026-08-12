@@ -41,6 +41,16 @@
 
 .empty { color: #6b7280; font-size: 0.85rem; text-align: center; margin: auto; }
 
+.dateSeparator { display: flex; justify-content: center; margin: 0.35rem 0; }
+.dateSeparator span {
+  background: rgba(255, 255, 255, 0.08);
+  color: #9ca3af;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0.25rem 0.7rem;
+  border-radius: 9999px;
+}
+
 .rowMine   { display: flex; justify-content: flex-end; }
 .rowTheirs { display: flex; justify-content: flex-start; }
 
