@@ -17,7 +17,8 @@ A complete walkthrough of how MacroMenu is built, how its features work, and how
 11. [Environment variables](#11-environment-variables)
 12. [Supabase schema reference](#12-supabase-schema-reference)
 13. [Recently added: log delete fix, yearly calendar, coach recipe invites in chat](#13-recently-added-log-delete-fix-yearly-calendar-coach-recipe-invites-in-chat)
-14. [Running & building](#14-running--building)
+14. [Recently added: WhatsApp-style chat dates & suggesting recipes in group chat](#14-recently-added-whatsapp-style-chat-dates--suggesting-recipes-in-group-chat)
+15. [Running & building](#15-running--building)
 
 ---
 
@@ -76,7 +77,7 @@ macromenu/
 │     │  ├─ Settings.tsx        Settings modal: edit profile, backup, updates, sign out
 │     │  ├─ GroupSelect.tsx     (legacy) create/join/solo picker, superseded by GroupPage.tsx
 │     │  ├─ GroupPage.tsx       Full-screen group ("clan") management — see §9
-│     │  ├─ GroupChat.tsx       Group-wide chat tab inside GroupPage — see §9
+│     │  ├─ GroupChat.tsx       Group-wide chat tab inside GroupPage, incl. recipe suggestions — see §9, §14
 │     │  ├─ MenuCard.tsx        Recipe card (grid view)
 │     │  ├─ RecipeDetail.tsx    Full recipe view modal
 │     │  ├─ RecipeForm.tsx      Add/edit recipe form, with USDA ingredient search + video link
@@ -92,6 +93,7 @@ macromenu/
 │     ├─ lib/
 │     │  ├─ macroTargets.ts     Shared BMR/TDEE/macro-target calculator (Profile, Log, Dashboard)
 │     │  ├─ logStatus.ts        Per-day gray/green/yellow status for the log calendar — see §13
+│     │  ├─ chatDates.ts        WhatsApp-style "Today"/"Yesterday"/date chat separators — see §14
 │     │  └─ youtube.ts          Converts a YouTube URL to an embeddable player URL
 │     └─ store/                 All data hooks — see §6
 │        ├─ supabase.ts         Supabase client singleton (null if env vars missing)
@@ -101,7 +103,7 @@ macromenu/
 │        ├─ recipes.ts          Solo-mode recipes (Electron API or localStorage)
 │        ├─ groupStore.ts       Group mode: Supabase-backed recipe sync + realtime
 │        ├─ groupAdmin.ts       Group mode: membership, roles, join requests — see §9
-│        ├─ groupMessages.ts    Group-wide chat (realtime, one thread per group) — see §9
+│        ├─ groupMessages.ts    Group-wide chat, incl. recipe suggestions — see §9, §14
 │        ├─ savedRecipes.ts     "Saved" collection (localStorage solo / Supabase group)
 │        ├─ recommendedRecipes.ts  Spoonacular-powered recommendations, 7-day cache
 │        ├─ coachStore.ts       Coach↔client linking + coach recipe sharing — see §10
@@ -126,7 +128,7 @@ All shared shapes live in [`types/index.ts`](src/renderer/src/types/index.ts):
 - **`Group`** — `id`, 6-character `code`, `name`, `description`, `maxMembers` (slot cap, `null` = unlimited), `leaderId`.
 - **`GroupMember`** — a `UserProfile` plus `role` (`'leader' | 'co_leader' | 'member'`) and `joinedAt`.
 - **`JoinRequest`** — a pending/resolved request to join a group: `groupId`, `userId`, `status`, timestamps, plus denormalized `name`/`avatar` for display.
-- **`GroupMessage`** — one message in a group's shared chat thread: `groupId`, `senderId`, `body`, `sentAt`.
+- **`GroupMessage`** — one message in a group's shared chat thread: `groupId`, `senderId`, `body`, `sentAt`, and an optional `sharedRecipe` — a `Recipe` snapshot a member suggested into the conversation (§14).
 - **`MealSlot`** — `'breakfast' | 'lunch' | 'dinner' | 'snack'`.
 - **`FoodLogEntry`** — one logged food-diary item: `userId`, `logDate`, `mealSlot`, `name`, macros, `loggedAt` (§10).
 - **`CoachLink`** / **`CoachLinkRequest`** — an accepted or pending coach↔client pairing (`coachId`, `clientId`, status, timestamps) (§10).
@@ -186,7 +188,7 @@ This used to be duplicated in a `GroupMembers.tsx` modal so every member's targe
 Reachable via the header's Groups button (a `Users` icon, badged with a pending-request count for leaders/co-leaders). Create a group, or request to join one by code and wait for approval — see §9 for the full roles/requests system this replaced the old one-tab "Group Sharing" section with. Once you're in a group, opening this button lands you straight on the **Chat** tab (see below) rather than a static info screen — Overview/Requests/Settings are one tap away.
 
 ### Group chat
-Every group gets a shared realtime chat thread — the **Chat** tab in `GroupPage.tsx`, rendered by `GroupChat.tsx` and backed by [`store/groupMessages.ts`](src/renderer/src/store/groupMessages.ts). It's the tab that opens by default when you're already in a group. Messages from other members show their avatar and name on their own line above the bubble (WhatsApp/Telegram-style); your own messages don't repeat your name. New messages arrive via a realtime `INSERT` subscription and are appended directly to the list rather than re-fetching the whole thread.
+Every group gets a shared realtime chat thread — the **Chat** tab in `GroupPage.tsx`, rendered by `GroupChat.tsx` and backed by [`store/groupMessages.ts`](src/renderer/src/store/groupMessages.ts). It's the tab that opens by default when you're already in a group. Messages from other members show their avatar and name on their own line above the bubble (WhatsApp/Telegram-style); your own messages don't repeat your name. New messages arrive via a realtime `INSERT` subscription and are appended directly to the list rather than re-fetching the whole thread. A centered date pill (Today/Yesterday/full date) separates messages whenever the conversation crosses a calendar day. A red recipe icon next to the input lets any member suggest a recipe into the conversation — see §14.
 
 ### My Log (daily food diary)
 Reachable via the header's clipboard icon, `DailyLogView.tsx` is a per-day log of what you actually ate, grouped into Breakfast/Lunch/Dinner/Snack, with date navigation and a running total vs. your `Profile.tsx` macro targets. Logging an entry either picks from your own/coach/saved recipes (macros copied in automatically) or accepts freeform numbers. A calendar icon next to the day arrows opens a GitHub-style yearly activity heatmap (`LogCalendar.tsx` — see §13) for jumping straight to any day instead of stepping through one at a time. See §10 — this is the data source the Coach Dashboard reads for a client.
@@ -318,7 +320,7 @@ create policy "update_own_profile" on public.user_profiles
 - Locks `groups`/`group_members`/`group_join_requests`/`recipes` down with RLS policies keyed on actual group membership (`auth.uid()` via `group_members`), replacing the old fully-open `using (true)` policies. `groups`/`group_members`'s own membership checks go through `is_group_member(p_group_id, p_user_id)`, a `security definer` helper — calling it directly instead of inlining a self-referencing `exists (...)` subquery on `group_members` is what avoids the RLS-recursion bug described in §9.
 - Defines every RPC function referenced by `groupAdmin.ts` (`create_group`, `request_to_join_group`, `accept_join_request`, `kick_member`, `transfer_leadership`, …) as `security definer`, and enables realtime on `group_members`/`group_join_requests`.
 
-**Group chat table** (§9) — [`supabase/group_chat.sql`](supabase/group_chat.sql), run after `groups_v2.sql` since its RLS policies call that file's `is_group_member()`. Just one table, `group_messages` (`group_id`, `sender_id`, `body`, `sent_at`), with plain RLS (`select`/`insert` both gated on `is_group_member`, no RPC needed since posting a message isn't a privileged action) and realtime enabled.
+**Group chat table** (§9) — [`supabase/group_chat.sql`](supabase/group_chat.sql), run after `groups_v2.sql` since its RLS policies call that file's `is_group_member()`. Just one table, `group_messages` (`group_id`, `sender_id`, `body`, `sent_at`, plus an optional `shared_recipe` jsonb column for suggested recipes — see §14), with plain RLS (`select`/`insert` both gated on `is_group_member`, no RPC needed since posting a message isn't a privileged action) and realtime enabled.
 
 **Coach Mode tables** (§10) — also checked into the repo, in [`supabase/coach_mode.sql`](supabase/coach_mode.sql); run it once, after `groups_v2.sql`. It:
 - Adds `account_type` (`'normal' | 'coach' | 'admin'`) and `coach_code` to `user_profiles`, plus a `select` policy letting a coach and their linked clients read (never write) each other's basic profile.
@@ -421,7 +423,23 @@ A new hook, `useFoodLog`'s sibling `useYearFoodLog(userId, year)` in `foodLog.ts
 
 **Setup required:** the `food_logs replica identity full` line and the `coach_messages.shared_recipe` column both live in `supabase/coach_mode.sql` now, so a fresh run of that file picks them up automatically. If your project already ran `coach_mode.sql` before this change, use standalone patches 3 and 4 in §12's patch block instead of re-running the whole file — both are safe, idempotent, one-line changes.
 
-## 14. Running & building
+## 14. Recently added: WhatsApp-style chat dates & suggesting recipes in group chat
+
+**Date separators in both chat surfaces.** Neither `GroupChat.tsx` nor `MessageThread.tsx` showed which day a message was sent on — only a time-of-day stamp on each bubble. Both now insert a centered pill (`Today` / `Yesterday` / a full date like `August 12, 2026`) whenever consecutive messages cross a local calendar-day boundary, matching WhatsApp's convention. The day-boundary check and date formatting live in one new shared file, [`lib/chatDates.ts`](src/renderer/src/lib/chatDates.ts) — `isSameLocalDay(a, b)` and `formatDateSeparator(iso)` — rather than being duplicated in each chat component, since both needed the exact same logic simultaneously. Each message list is rendered as `messages.map((m, idx) => ...)`, wrapped in a `React.Fragment`, with the separator shown when `idx === 0 || !isSameLocalDay(messages[idx - 1].sentAt, m.sentAt)`.
+
+**Suggesting a recipe in the group chat.** The 1:1 coach chat could already attach a recipe (§13); group chat couldn't. `GroupChat.tsx` gained a red button (a plate/utensils icon) next to the message input — shown whenever the caller has at least one pickable recipe — that opens a compact search-and-pick list. Unlike the coach-chat flow, picking a recipe here sends it **immediately** (no staged chip, no caption step): the point is a quick, low-friction "what about this?" dropped into a group discussion, not a formal invite. The recipe pool offered is `recipes` (every member's recipes — the group's whole shared list) plus `savedStore.savedRecipes` (§7's Saved collection), deduplicated the same way `DailyLogView.tsx`'s `pickableRecipes` already combines multiple recipe sources — built once in `App.tsx` and passed down through `GroupPage.tsx` as a `pickableRecipes` prop.
+
+Each suggested message renders as a small clickable card instead of a text bubble — a thumbnail (`recipe.image`, or the same 🍽️ placeholder `MenuCard.tsx` shows for recipes with no photo — "the icon of the recipe, same as in the main menu"), the recipe's name, and its calorie count. Clicking the card opens the full `RecipeDetail` modal via a new `onViewRecipe` prop (`App.tsx` wires this to the existing `setViewRecipe` state, the same one `MenuCard.tsx` and `MessageThread.tsx`'s invite bubbles already use). There's no separate "Accept" step here the way the coach-chat invite has one — a suggested recipe is already part of the group's shared recipe list (that's what makes it visible to every member in the first place), so the chat message is purely a pointer into a discussion, not a hand-off of ownership.
+
+`store/groupMessages.ts`'s `sendMessage()` gained the same optional second parameter as `coachMessages.ts`'s: `sendMessage(body: string, recipe?: Recipe)`. Unlike the coach-chat version, the recipe snapshot is **not** given a fresh id at send time — nothing downstream keys off a group-chat suggestion's id the way saved-recipes collision-avoidance needed one for coach invites, so the recipe is inserted as-is. `group_messages` gained a nullable `shared_recipe` jsonb column (`supabase/group_chat.sql`) to carry it; no RLS changes were needed since the existing `is_group_member()`-gated policies already cover every column on the table, including the new one.
+
+**Setup required:** run [`supabase/group_chat.sql`](supabase/group_chat.sql) fresh, or — if your project already ran an older copy — apply this standalone patch in the Supabase SQL editor:
+```sql
+alter table public.group_messages
+  add column if not exists shared_recipe jsonb;
+```
+
+## 15. Running & building
 
 ```bash
 npm install
