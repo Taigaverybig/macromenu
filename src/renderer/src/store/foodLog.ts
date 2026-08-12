@@ -98,7 +98,10 @@ export function useFoodLog(userId: string | null, date: string) {
   }
 
   async function deleteEntry(id: string) {
-    await supabase?.from('food_logs').delete().eq('id', id)
+    if (!supabase) return
+    const { error } = await supabase.from('food_logs').delete().eq('id', id)
+    if (error) { console.error('Failed to delete food log entry:', error.message); return }
+    setEntries(prev => prev.filter(e => e.id !== id))
   }
 
   return { loading, entries, byMeal, totals, logEntry, deleteEntry }

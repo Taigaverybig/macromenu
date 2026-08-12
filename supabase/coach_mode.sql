@@ -128,6 +128,12 @@ create table public.food_logs (
   logged_at timestamptz not null default now()
 );
 alter table public.food_logs enable row level security;
+-- Ships full old-row data on DELETE (not just the primary key), so the
+-- postgres_changes filter `user_id=eq.*` used by store/foodLog.ts can
+-- actually match delete events. The delete button also updates local state
+-- directly (doesn't rely on this alone), but this keeps every subscriber —
+-- e.g. the year-calendar heatmap — in sync too.
+alter table public.food_logs replica identity full;
 
 create policy "own_food_log" on public.food_logs for all
   using (user_id = auth.uid()) with check (user_id = auth.uid());
