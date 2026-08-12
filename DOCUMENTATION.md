@@ -16,7 +16,8 @@ A complete walkthrough of how MacroMenu is built, how its features work, and how
 10. [Recently added: Coach Mode](#10-recently-added-coach-mode)
 11. [Environment variables](#11-environment-variables)
 12. [Supabase schema reference](#12-supabase-schema-reference)
-13. [Running & building](#13-running--building)
+13. [Recently added: log delete fix, yearly calendar, coach recipe invites in chat](#13-recently-added-log-delete-fix-yearly-calendar-coach-recipe-invites-in-chat)
+14. [Running & building](#14-running--building)
 
 ---
 
@@ -83,12 +84,14 @@ macromenu/
 │     │  ├─ TrayBar.tsx         Bottom "shopping tray" bar (meal planner)
 │     │  ├─ SplashScreen.tsx    One-off startup animation (currently unused by App.tsx)
 │     │  ├─ DailyLogView.tsx    "My Log" — food diary, log-a-meal flow — see §10
+│     │  ├─ LogCalendar.tsx     Yearly GitHub-style activity heatmap for the log — see §13
 │     │  ├─ CoachDashboard.tsx  Coach's client grid + requests + own code — see §10
 │     │  ├─ ClientDetail.tsx    Coach's read-only view of one client's log + messages — see §10
-│     │  ├─ MessageThread.tsx   Reusable 1:1 chat UI (coach ↔ client) — see §10
+│     │  ├─ MessageThread.tsx   Reusable 1:1 chat UI (coach ↔ client), incl. recipe invites — see §10, §13
 │     │  └─ SendToClientModal.tsx  Coach picks a client to push a recipe to — see §10
 │     ├─ lib/
 │     │  ├─ macroTargets.ts     Shared BMR/TDEE/macro-target calculator (Profile, Log, Dashboard)
+│     │  ├─ logStatus.ts        Per-day gray/green/yellow status for the log calendar — see §13
 │     │  └─ youtube.ts          Converts a YouTube URL to an embeddable player URL
 │     └─ store/                 All data hooks — see §6
 │        ├─ supabase.ts         Supabase client singleton (null if env vars missing)
@@ -118,7 +121,7 @@ All shared shapes live in [`types/index.ts`](src/renderer/src/types/index.ts):
 
 - **`Recipe`** — name, description, image, category, servings, `Ingredient[]`, and denormalized macro totals (`totalCalories/Protein/Carbs/Fat`, computed once at save time, not recalculated live). In group mode it also carries `creatorId/creatorName/creatorAvatar` so the UI can show who added it. `videoUrl` is an optional instructional video link (§10).
 - **`Ingredient`** — per-ingredient amount/unit/macros, populated either manually or via the USDA search-and-fill in `RecipeForm.tsx`.
-- **`UserProfile`** — `id`, `name`, `avatar` (base64 data URI), `profileData` (fitness inputs), `favorites` (recipe IDs), `accountType` (`'normal' | 'coach'`), `coachCode` (shareable link code, only set for coach accounts — §10).
+- **`UserProfile`** — `id`, `name`, `avatar` (base64 data URI), `profileData` (fitness inputs), `favorites` (recipe IDs), `accountType` (`'normal' | 'coach' | 'admin'`), `coachCode` (shareable link code, set for `'coach'` and `'admin'` accounts — §10).
 - **`ProfileData`** — the raw inputs to the BMR/TDEE calculator: gender, age, height, current weight/body-fat, goal weight/body-fat, timeframe, activity level.
 - **`Group`** — `id`, 6-character `code`, `name`, `description`, `maxMembers` (slot cap, `null` = unlimited), `leaderId`.
 - **`GroupMember`** — a `UserProfile` plus `role` (`'leader' | 'co_leader' | 'member'`) and `joinedAt`.
@@ -127,7 +130,7 @@ All shared shapes live in [`types/index.ts`](src/renderer/src/types/index.ts):
 - **`MealSlot`** — `'breakfast' | 'lunch' | 'dinner' | 'snack'`.
 - **`FoodLogEntry`** — one logged food-diary item: `userId`, `logDate`, `mealSlot`, `name`, macros, `loggedAt` (§10).
 - **`CoachLink`** / **`CoachLinkRequest`** — an accepted or pending coach↔client pairing (`coachId`, `clientId`, status, timestamps) (§10).
-- **`CoachMessage`** — one 1:1 chat message between a coach and a client: `coachId`, `clientId`, `senderId`, `body`, `sentAt`, `readAt` (§10).
+- **`CoachMessage`** — one 1:1 chat message between a coach and a client: `coachId`, `clientId`, `senderId`, `body`, `sentAt`, `readAt`, and an optional `sharedRecipe` — a full `Recipe` snapshot the coach attached, rendered as an "invite" the client can Accept (§13).
 
 ## 6. The three storage modes
 
@@ -149,7 +152,7 @@ Set once a user creates, or is *accepted into*, a group (a `groups` row + 6-char
 
 `App.tsx` picks between `SoloApp` and `GroupApp` purely based on `groupId`, and both ultimately render the same `MainApp` with different data sources plugged in as props — that's why recipe filtering, the tray, favorites, etc. all look and behave identically regardless of mode.
 
-**Coach Mode (§10) is orthogonal to all three of the above.** Whether you're solo or in a group, your account is separately either `'normal'` or `'coach'` (`UserProfile.accountType`), and a normal account can independently be linked to one coach. None of this affects which of A/B/C you're in — the coach-related hooks (`coachStore.ts`, `foodLog.ts`, `coachMessages.ts`) are instantiated directly inside `MainApp` using `activeProfile.id`, not threaded through the Solo/Group routing.
+**Coach Mode (§10) is orthogonal to all three of the above.** Whether you're solo or in a group, your account is separately `'normal'`, `'coach'`, or the QA-only `'admin'` (`UserProfile.accountType`), and a normal (or admin) account can independently be linked to one coach. None of this affects which of A/B/C you're in — the coach-related hooks (`coachStore.ts`, `foodLog.ts`, `coachMessages.ts`) are instantiated directly inside `MainApp` using `activeProfile.id`, not threaded through the Solo/Group routing.
 
 ## 7. Feature guides
 
@@ -171,28 +174,31 @@ Any recipe (including recommended ones) can be bookmarked via `savedRecipes.ts`.
 Powered by Spoonacular (`recommendedRecipes.ts`). On first load it fires 9 parallel category/macro searches (breakfast, lunch, dinner, snack, dessert, drink, high-protein, high-carb, high-fat), deduplicates, and caches the combined list in `localStorage` for **7 days** to stay within Spoonacular's free-tier daily point budget. These recipes are tagged `creatorId: '__recommended__'` so the UI shows the MacroMenu logo instead of a user avatar and disables edit/delete on them.
 
 ### Profile & macro target calculator
-`Profile.tsx` is both the identity editor (name/avatar) and the fitness-goal form. The actual math lives in [`lib/macroTargets.ts`](src/renderer/src/lib/macroTargets.ts)'s `calcMacroTargets()`:
+`Profile.tsx` is both the identity editor (name/avatar) and the fitness-goal form. Right under the name field it also shows the account's raw id (tap to copy) — mainly useful for manually granting the admin test role (§10) via Supabase, since that's done by `id`, not email. The actual macro math lives in [`lib/macroTargets.ts`](src/renderer/src/lib/macroTargets.ts)'s `calcMacroTargets()`:
 - **BMR** via the Mifflin-St Jeor equation
 - **TDEE** = BMR × activity multiplier
 - A **daily calorie target** that bridges current → goal weight/body-fat over the chosen timeframe, using ~7700 kcal/kg for fat tissue and ~2500 kcal/kg for lean tissue, floored at 1200 kcal/day
 - **Protein** at 2.2 g/kg of lean mass, **fat** at 25% of calories, **carbs** filling the remainder
 
-This used to be duplicated in a `GroupMembers.tsx` modal so every member's targets could be shown at a glance; that modal was retired when the Groups page (§9) took over member management — `GroupPage.tsx`'s Members tab shows names/roles, not macro targets, so each member still checks their own goals via the Profile modal. The calculation itself was extracted to `macroTargets.ts` once Daily Log and the Coach Dashboard (§10) needed the exact same numbers, so there's now exactly one implementation, imported by all three.
+This used to be duplicated in a `GroupMembers.tsx` modal so every member's targets could be shown at a glance; that modal was retired when the Groups page (§9) took over member management — `GroupPage.tsx`'s member list shows names/roles, not macro targets, so each member still checks their own goals via the Profile modal. The calculation itself was extracted to `macroTargets.ts` once Daily Log and the Coach Dashboard (§10) needed the exact same numbers, so there's now exactly one implementation, imported by all three.
 
 ### Groups: the "Groups" page
-Reachable via the header's Groups button (a `Users` icon, badged with a pending-request count for leaders/co-leaders). Create a group, or request to join one by code and wait for approval — see §9 for the full roles/requests system this replaced the old one-tab "Group Sharing" section with.
+Reachable via the header's Groups button (a `Users` icon, badged with a pending-request count for leaders/co-leaders). Create a group, or request to join one by code and wait for approval — see §9 for the full roles/requests system this replaced the old one-tab "Group Sharing" section with. Once you're in a group, opening this button lands you straight on the **Chat** tab (see below) rather than a static info screen — Overview/Requests/Settings are one tap away.
+
+### Group chat
+Every group gets a shared realtime chat thread — the **Chat** tab in `GroupPage.tsx`, rendered by `GroupChat.tsx` and backed by [`store/groupMessages.ts`](src/renderer/src/store/groupMessages.ts). It's the tab that opens by default when you're already in a group. Messages from other members show their avatar and name on their own line above the bubble (WhatsApp/Telegram-style); your own messages don't repeat your name. New messages arrive via a realtime `INSERT` subscription and are appended directly to the list rather than re-fetching the whole thread.
 
 ### My Log (daily food diary)
-Reachable via the header's clipboard icon, `DailyLogView.tsx` is a per-day log of what you actually ate, grouped into Breakfast/Lunch/Dinner/Snack, with date navigation and a running total vs. your `Profile.tsx` macro targets. Logging an entry either picks from your own/coach/saved recipes (macros copied in automatically) or accepts freeform numbers. See §10 — this is the data source the Coach Dashboard reads for a client.
+Reachable via the header's clipboard icon, `DailyLogView.tsx` is a per-day log of what you actually ate, grouped into Breakfast/Lunch/Dinner/Snack, with date navigation and a running total vs. your `Profile.tsx` macro targets. Logging an entry either picks from your own/coach/saved recipes (macros copied in automatically) or accepts freeform numbers. A calendar icon next to the day arrows opens a GitHub-style yearly activity heatmap (`LogCalendar.tsx` — see §13) for jumping straight to any day instead of stepping through one at a time. See §10 — this is the data source the Coach Dashboard reads for a client.
 
 ### Coach Dashboard & recipe sharing
-Coach accounts (§10) get an extra header button (dumbbell icon, badged with pending link requests) opening `CoachDashboard.tsx`: your shareable coach code, incoming client link requests, and a grid of linked clients showing target-vs-actual-today at a glance. Clicking a client opens `ClientDetail.tsx` — their full daily log (read-only) plus a message thread. From your own recipes, a **Send to Client** button (`MenuCard.tsx`, coach accounts only) opens `SendToClientModal.tsx` to push a snapshot to one linked client; they see it under a **From Coach** filter with a distinguishing badge.
+Coach **and admin** accounts (§10) get an extra header button (dumbbell icon, badged with pending link requests) opening `CoachDashboard.tsx`: your shareable coach code, incoming client link requests, and a grid of linked clients showing target-vs-actual-today at a glance. Clicking a client opens `ClientDetail.tsx` — their full daily log (read-only) plus a message thread. From your own recipes, a **Send to Client** button (`MenuCard.tsx`) opens `SendToClientModal.tsx` to push a snapshot to one linked client; they see it under a **From Coach** filter with a distinguishing badge. A coach can also suggest a recipe directly inside the message thread itself — see §13.
 
 ### Settings menu
-`Settings.tsx` — reachable via the gear icon in the header — houses: **Edit Profile** (opens the Profile modal — see §8), a **Coach** section for normal accounts (enter a coach's code to request linking, see pending/linked status, unlink — §10), backup/restore (exports/imports recipes + profiles as a JSON file, solo mode's "portable data" story since group data already lives in Supabase), a service-worker update check, and Sign Out. Group management (members, requests, roles, leaving/deleting a group) lives entirely in the Groups page now, not here — see §9.
+`Settings.tsx` — reachable via the gear icon in the header — houses: **Edit Profile** (opens the Profile modal — see §8), a **Coach** section for normal **and admin** accounts (enter a coach's code to request linking, see pending/linked status, unlink — §10), backup/restore (exports/imports recipes + profiles as a JSON file, solo mode's "portable data" story since group data already lives in Supabase), a service-worker update check, and Sign Out. Group management (members, requests, roles, leaving/deleting a group) lives entirely in the Groups page now, not here — see §9.
 
 ### Account / Auth
-`AuthScreen.tsx` handles Supabase email/password sign-up and sign-in, plus (§10) the Normal/Coach account-type choice at signup. See §8 for the specific bug that used to make sign-up misbehave and how it's fixed now.
+`AuthScreen.tsx` handles Supabase email/password sign-up and sign-in, plus (§10) the Normal/Coach/Admin account-type choice at signup. See §8 for the specific bug that used to make sign-up misbehave and how it's fixed now.
 
 ## 8. Recently added: one-time account setup
 
@@ -218,14 +224,18 @@ Coach accounts (§10) get an extra header button (dumbbell icon, badged with pen
 **Why privileged actions are Postgres functions, not client table writes.** `groups`/`group_members`/`group_join_requests` have almost no direct insert/update RLS policies — accept/decline, promote/demote, kick, transfer leadership, edit settings, and delete all go through `security definer` functions (see [`supabase/groups_v2.sql`](supabase/groups_v2.sql)) that check the caller's role via `group_members` before acting. A client-side "only show the button if you're the leader" check is just UI — the database is what actually enforces it here.
 
 **What changed in code:**
-- [`store/groupAdmin.ts`](src/renderer/src/store/groupAdmin.ts) — `useGroupMembership(groupId, authUserId)` loads the current group, its members (with roles), pending requests (if you're an admin), and your own outstanding requests (for the "no group yet" view); all three stay live via realtime subscriptions on `group_members`/`group_join_requests`. Every mutation (`createGroup`, `requestToJoin`, `acceptRequest`, `promote`, `kick`, `transferLeadership`, `updateSettings`, `deleteGroup`, `leaveGroup`, …) is a thin `supabase.rpc(...)` wrapper.
-- [`components/GroupPage.tsx`](src/renderer/src/components/GroupPage.tsx) — the full-screen page itself, opened from the new Groups button in the header (badged with a pending-request count when you're an admin). Two states: a landing view (create/join + your request status) when you're not in a group, and Overview/Members/Requests/Chat/Settings tabs when you are, with buttons conditionally rendered based on your role.
-- [`components/GroupChat.tsx`](src/renderer/src/components/GroupChat.tsx) + [`store/groupMessages.ts`](src/renderer/src/store/groupMessages.ts) — the Chat tab: one shared realtime thread all members of a group post to (not the 1:1 coach/client `MessageThread.tsx` — a separate, later addition once groups themselves needed a way for members to talk directly). New messages are appended from the realtime payload instead of re-fetching the whole thread. Schema in [`supabase/group_chat.sql`](supabase/group_chat.sql), which reuses the `is_group_member()` helper added for the RLS-recursion fix below rather than re-deriving membership itself.
+- [`store/groupAdmin.ts`](src/renderer/src/store/groupAdmin.ts) — `useGroupMembership(groupId, authUserId)` loads the current group, its members (with roles), pending requests (if you're an admin), and your own outstanding requests (for the "no group yet" view); all three stay live via realtime subscriptions on `group_members`/`group_join_requests`. Every mutation (`createGroup`, `requestToJoin`, `acceptRequest`, `promote`, `kick`, `transferLeadership`, `updateSettings`, `deleteGroup`, `leaveGroup`, …) is a thin `supabase.rpc(...)` wrapper, all routed through a shared `callRpc()` helper that logs the Postgres error on failure instead of discarding it (see the RLS recursion bug below — this is what made that bug findable).
+- [`components/GroupPage.tsx`](src/renderer/src/components/GroupPage.tsx) — the full-screen page itself, opened from the Groups button in the header (badged with a pending-request count when you're an admin). Two states: a landing view (create/join + your request status) when you're not in a group, and Overview/Requests/Chat/Settings tabs when you are (Requests only shown to leaders/co-leaders), defaulting to the **Chat** tab. The Overview tab combines the group-info card (name, code, slot count, a small "✕" to leave — disabled with an explanation for the leader, who must transfer first) directly with the member list below it; these used to be two separate tabs and were merged since neither needed much space on its own.
+- [`components/GroupChat.tsx`](src/renderer/src/components/GroupChat.tsx) + [`store/groupMessages.ts`](src/renderer/src/store/groupMessages.ts) — the Chat tab (see §7's "Group chat" entry for the UI). Schema in [`supabase/group_chat.sql`](supabase/group_chat.sql), which reuses the `is_group_member()` helper added for the RLS-recursion fix below rather than re-deriving membership itself.
 - `groupStore.ts` was trimmed down to just `useGroupRecipes` — recipe sync didn't change.
 - `Profile.tsx`'s old "Group Sharing" tab and `Settings.tsx`'s old "Group" section (View Members / Copy Code / Leave Group) were removed — all superseded by the Groups page.
-- The old `GroupMembers.tsx` modal was deleted; its "member + their macro targets" view didn't carry over role information, so the Members tab in `GroupPage.tsx` replaces it with names/roles instead.
+- The old `GroupMembers.tsx` modal was deleted; its "member + their macro targets" view didn't carry over role information, so `GroupPage.tsx`'s member list replaces it with names/roles instead.
 
-**Setup required:** run [`supabase/groups_v2.sql`](supabase/groups_v2.sql) once in the Supabase SQL editor before using Group mode again — it drops the old `profiles` table and creates everything Groups v2 needs. See §12 for what it contains.
+**A follow-up bug: the Groups page closing itself right after you joined/created a group.** `showGroupPage` originally lived as local state inside `MainApp` — but creating a group, or entering one after a request got accepted, changes `groupId`, and `App.tsx` picks between rendering `<SoloApp>` and `<GroupApp>` based on that value. Since those are different component functions, React fully remounts everything under them, including `MainApp`, which silently reset `showGroupPage` back to `false` — so the Groups modal would close itself at exactly the moment you'd want it open to see the group you just joined. Fixed by lifting `showGroupPage` up into `App()`, which never unmounts across that swap.
+
+**A more serious bug: group creation/loading failing outright.** `group_members`'s own `select` RLS policy queried `group_members` to decide whether a row was visible — a self-reference that Postgres can fail to resolve ("infinite recursion detected in policy for relation group_members"), and since `groupAdmin.ts`'s reads never checked the returned `error` (they just left `group` as `null` if the query came back empty), the failure was completely silent — the UI just showed "You're no longer a member of this group" right after creating one, with no clue why. Fixed two ways: `groupAdmin.ts` now logs every read/write error instead of discarding it, and `groups_v2.sql` gained `is_group_member(p_group_id, p_user_id)`, a `security definer` function that checks membership without going back through `group_members`'s own RLS, breaking the self-reference. `groups.members_select_group` and `group_members.members_select_members` both call it now instead of inlining the same self-referencing `exists (...)` subquery.
+
+**Setup required:** run [`supabase/groups_v2.sql`](supabase/groups_v2.sql) and [`supabase/group_chat.sql`](supabase/group_chat.sql) (in that order) once in the Supabase SQL editor before using Group mode — the former drops the old `profiles` table and creates everything Groups v2 (including the chat tab's dependency, `is_group_member()`) needs; the latter adds the `group_messages` table the Chat tab reads and writes. See §12 for what each contains. If your project already ran an older copy of `groups_v2.sql` before the RLS-recursion fix above, re-running the whole file will fail on the `create table` statements (they already exist) — you only need the new `is_group_member()` function plus the two `drop policy`/`create policy` statements for `members_select_group` and `members_select_members`, which are safe to run on their own.
 
 ## 10. Recently added: Coach Mode
 
@@ -233,7 +243,17 @@ Coach accounts (§10) get an extra header button (dumbbell icon, badged with pen
 
 **The prerequisite nothing else provided: a real food diary.** Before this, MacroMenu had no concept of "what did I actually eat" — the tray is meal-planning scratch state that resets on reload. "Target vs. actual today" and a "detailed daily log" are meaningless without genuine logged data, so this shipped a full log-a-meal flow (`DailyLogView.tsx` / `store/foodLog.ts`) as the foundation everything else reads from — including for solo/normal accounts with no coach at all, since it's just a useful feature on its own.
 
-**Account type is chosen once, at signup.** `AuthScreen.tsx` shows a Normal/Coach picker only in signup mode (§8's account creation flow is otherwise unchanged) and stashes the choice in `localStorage['macromenu_pending_account_type']`; `myProfile.ts`'s `createProfile()` reads and clears it when the profile row is actually created, generating a 6-char shareable `coach_code` (same shape as a group invite code) if the choice was `'coach'`. There's currently no way to change account type after signup.
+**Account type is chosen once, at signup.** `AuthScreen.tsx` shows a Normal/Coach/Admin picker only in signup mode (§8's account creation flow is otherwise unchanged) and stashes the choice in `localStorage['macromenu_pending_account_type']`; `myProfile.ts`'s `createProfile()` reads and clears it when the profile row is actually created, generating a 6-char shareable `coach_code` (same shape as a group invite code) if the choice was `'coach'` or `'admin'`. There's currently no in-app way to change account type after signup — see the next paragraph for the Supabase-side way to do it for an existing account.
+
+**A third account type, `'admin'`, exists purely for QA.** It's not a role with elevated database privileges — it's a `UserProfile.accountType` value that makes the UI treat the account as *both* a coach and a normal client at once: `isCoach` in `App.tsx` (which gates the Coach Dashboard button and Send-to-Client) is true for `'coach'` **or** `'admin'`, and `Settings.tsx`'s "link to a coach" section shows for `'normal'` **or** `'admin'`. That means one admin login can open the Coach Dashboard *and* use Settings to request-link itself to another coach account, exercising both sides of the relationship without juggling two separate test logins. To grant it to an existing account (found via Supabase → Authentication → Users, or from the id now shown under the name in the Profile modal — see §7):
+```sql
+update public.user_profiles
+set
+  account_type = 'admin',
+  coach_code = coalesce(coach_code, upper(substr(md5(random()::text), 1, 6)))
+where id = '00000000-0000-0000-0000-000000000000';  -- the real user id
+```
+This requires `user_profiles.account_type`'s check constraint to already allow `'admin'` (it does in the current `coach_mode.sql`; older installs need the patch in §12) and `request_coach_link()` to accept a `coach_code` belonging to an `'admin'` account, not just `'coach'` — also already true in the current file.
 
 **Linking mirrors Groups' request/approve pattern, not its role system.** A client calls `request_coach_link(code)`; the coach accepts or declines via `accept_coach_link`/`decline_coach_link`. Unlike Groups there are no roles or slot limits here — a coach either has a client linked or doesn't — so `coach_links`/`coach_link_requests` (see `supabase/coach_mode.sql`) are much simpler tables than `group_members`/`group_join_requests`. Either party can unlink directly (a plain RLS-checked delete, no RPC needed — unlinking isn't a privileged action the way accepting a request is).
 
@@ -248,7 +268,7 @@ Coach accounts (§10) get an extra header button (dumbbell icon, badged with pen
 - [`components/DailyLogView.tsx`](src/renderer/src/components/DailyLogView.tsx), [`CoachDashboard.tsx`](src/renderer/src/components/CoachDashboard.tsx) + [`ClientDetail.tsx`](src/renderer/src/components/ClientDetail.tsx), [`MessageThread.tsx`](src/renderer/src/components/MessageThread.tsx) (reused by both sides), [`SendToClientModal.tsx`](src/renderer/src/components/SendToClientModal.tsx) — see §7's feature-guide entries for what each does.
 - [`lib/macroTargets.ts`](src/renderer/src/lib/macroTargets.ts) — `Profile.tsx`'s calculator, extracted so Daily Log and the Coach Dashboard read identical numbers instead of a third copy-paste. [`lib/youtube.ts`](src/renderer/src/lib/youtube.ts) — turns a YouTube watch/share URL into an embeddable one; non-YouTube video links fall back to a plain outbound link since arbitrary sites usually block iframe embedding.
 - `RecipeForm.tsx`/`RecipeDetail.tsx` gained the optional `videoUrl` field and its playback UI; `groupStore.ts` was updated to round-trip `video_url` for group-mode recipes (solo-mode and coach-shared recipes needed no changes — they already serialize the whole `Recipe` object, so a new optional field just comes along for free).
-- `Settings.tsx` gained a "Coach" section (normal accounts only) for entering a coach's code / seeing link status / unlinking.
+- `Settings.tsx` gained a "Coach" section (normal and admin accounts) for entering a coach's code / seeing link status / unlinking.
 
 **Setup required:** run [`supabase/coach_mode.sql`](supabase/coach_mode.sql) once in the Supabase SQL editor (after `groups_v2.sql`) before using any of this. See §12.
 
@@ -266,7 +286,7 @@ Copy `.env.example` to `.env` (see [`.env.example`](.env.example)):
 
 ## 12. Supabase schema reference
 
-Only needed if you're wiring up Supabase. Four groups of tables:
+Only needed if you're wiring up Supabase. Five groups of tables:
 
 **Account tables** (§6-B, solo mode with login) — inferred from the columns `myProfile.ts` reads/writes; the important part is the RLS policy being keyed to `auth.uid()`, which is exactly what §8's bug hinges on. `coach_mode.sql` (below) later adds `account_type` and `coach_code` columns to this same table:
 
@@ -295,14 +315,70 @@ create policy "update_own_profile" on public.user_profiles
 - Drops the old flat `profiles` table.
 - Adds `leader_id`/`description`/`max_members` columns to `groups`.
 - Creates `group_members` (one row per `(group, user)`, with a `role`) and `group_join_requests` (the pending-approval queue).
-- Locks `groups`/`group_members`/`group_join_requests`/`recipes` down with RLS policies keyed on actual group membership (`auth.uid()` via `group_members`), replacing the old fully-open `using (true)` policies.
+- Locks `groups`/`group_members`/`group_join_requests`/`recipes` down with RLS policies keyed on actual group membership (`auth.uid()` via `group_members`), replacing the old fully-open `using (true)` policies. `groups`/`group_members`'s own membership checks go through `is_group_member(p_group_id, p_user_id)`, a `security definer` helper — calling it directly instead of inlining a self-referencing `exists (...)` subquery on `group_members` is what avoids the RLS-recursion bug described in §9.
 - Defines every RPC function referenced by `groupAdmin.ts` (`create_group`, `request_to_join_group`, `accept_join_request`, `kick_member`, `transfer_leadership`, …) as `security definer`, and enables realtime on `group_members`/`group_join_requests`.
 
+**Group chat table** (§9) — [`supabase/group_chat.sql`](supabase/group_chat.sql), run after `groups_v2.sql` since its RLS policies call that file's `is_group_member()`. Just one table, `group_messages` (`group_id`, `sender_id`, `body`, `sent_at`), with plain RLS (`select`/`insert` both gated on `is_group_member`, no RPC needed since posting a message isn't a privileged action) and realtime enabled.
+
 **Coach Mode tables** (§10) — also checked into the repo, in [`supabase/coach_mode.sql`](supabase/coach_mode.sql); run it once, after `groups_v2.sql`. It:
-- Adds `account_type`/`coach_code` to `user_profiles`, plus a `select` policy letting a coach and their linked clients read (never write) each other's basic profile.
-- Creates `coach_links` and `coach_link_requests` (mirroring `group_members`/`group_join_requests`'s shape, but with no roles or slots), `food_logs` (the daily diary — RLS lets you touch only your own rows, plus a second `select` policy letting a coach read a linked client's), `coach_shared_recipes` (a coach pushing a recipe snapshot to one client), and `coach_messages` (1:1 chat, insert-gated on an active `coach_links` row existing).
-- Defines the four link-request RPC functions (`request_coach_link`, `accept_coach_link`, `decline_coach_link`, `cancel_coach_link_request`) as `security definer`; everything else (logging a meal, sending a recipe, messaging, unlinking) is a plain RLS-checked table operation — see §10 for why those didn't need RPCs the way Groups' did.
+- Adds `account_type` (`'normal' | 'coach' | 'admin'`) and `coach_code` to `user_profiles`, plus a `select` policy letting a coach and their linked clients read (never write) each other's basic profile.
+- Creates `coach_links` and `coach_link_requests` (mirroring `group_members`/`group_join_requests`'s shape, but with no roles or slots), `food_logs` (the daily diary — RLS lets you touch only your own rows, plus a second `select` policy letting a coach read a linked client's; also set to `replica identity full` so realtime `DELETE` events carry the full old row — see §13), `coach_shared_recipes` (a coach pushing a recipe snapshot to one client), and `coach_messages` (1:1 chat, insert-gated on an active `coach_links` row existing, with an optional `shared_recipe` jsonb column for the in-chat recipe-invite feature — see §13).
+- Defines the four link-request RPC functions (`request_coach_link`, `accept_coach_link`, `decline_coach_link`, `cancel_coach_link_request`) as `security definer`; everything else (logging a meal, sending a recipe, messaging, unlinking) is a plain RLS-checked table operation — see §10 for why those didn't need RPCs the way Groups' did. `request_coach_link` matches a code against `account_type in ('coach', 'admin')`, not just `'coach'`, so the admin test role (§10) can be linked to the same way.
 - Adds a `video_url` column to `recipes` (group-mode recipe video links) and enables realtime on `coach_link_requests`/`coach_links`/`food_logs`/`coach_shared_recipes`/`coach_messages`.
+
+**If your project ran an older copy of either file** (before the RLS-recursion fix, the admin account type, or the §13 changes existed), re-running the whole file will error on the `create table` statements. These small standalone patches cover catching up an existing database — all are safe to run on their own and idempotent (`create or replace function`, `drop policy if exists`, `add column if not exists`):
+```sql
+-- 1. RLS recursion fix (see §9) — needed if groups_v2.sql predates is_group_member()
+create or replace function public.is_group_member(p_group_id uuid, p_user_id uuid)
+returns boolean
+language sql security definer stable as $$
+  select exists (
+    select 1 from public.group_members
+    where group_id = p_group_id and user_id = p_user_id
+  );
+$$;
+
+drop policy if exists "members_select_group" on public.groups;
+create policy "members_select_group" on public.groups for select
+  using (public.is_group_member(id, auth.uid()));
+
+drop policy if exists "members_select_members" on public.group_members;
+create policy "members_select_members" on public.group_members for select
+  using (public.is_group_member(group_id, auth.uid()));
+
+-- 2. Admin account type (see §10) — needed if coach_mode.sql predates it
+alter table public.user_profiles
+  drop constraint if exists user_profiles_account_type_check;
+alter table public.user_profiles
+  add constraint user_profiles_account_type_check
+  check (account_type in ('normal', 'coach', 'admin'));
+
+create or replace function public.request_coach_link(p_coach_code text)
+returns void
+language plpgsql security definer as $$
+declare v_coach_id uuid;
+begin
+  select id into v_coach_id from public.user_profiles
+    where coach_code = upper(trim(p_coach_code)) and account_type in ('coach', 'admin');
+  if v_coach_id is null then raise exception 'Invalid coach code'; end if;
+  if v_coach_id = auth.uid() then raise exception 'Cannot link to yourself'; end if;
+  if exists (select 1 from public.coach_links where coach_id = v_coach_id and client_id = auth.uid()) then
+    raise exception 'Already linked to this coach';
+  end if;
+  insert into public.coach_link_requests (coach_id, client_id) values (v_coach_id, auth.uid())
+  on conflict (coach_id, client_id) where (status = 'pending') do nothing;
+end; $$;
+
+-- 3. food_logs: full replica identity (see §13) — needed if coach_mode.sql
+--    predates it. Without this, realtime DELETE events on food_logs don't
+--    carry the row's user_id, so filtered subscriptions never see them.
+alter table public.food_logs replica identity full;
+
+-- 4. coach_messages: recipe-attachment column (see §13) — needed if
+--    coach_mode.sql predates chat-based recipe invites
+alter table public.coach_messages
+  add column if not exists shared_recipe jsonb;
+```
 
 **`saved_recipes` table** (used by `savedRecipes.ts`) — inferred from the columns the code reads/writes, not checked in as a migration:
 
@@ -323,9 +399,29 @@ create policy "open_saved_recipes" on public.saved_recipes for all using (true) 
 alter publication supabase_realtime add table public.saved_recipes;
 ```
 
-> The `saved_recipes`/`user_profiles` definitions above aren't checked into the repo as migration files — they're reconstructed here from what the code reads and writes, so treat them as a starting point and adjust to whatever you actually provisioned in your Supabase dashboard. `groups_v2.sql` and `coach_mode.sql` are the two schema files that *are* authoritative and versioned.
+> The `saved_recipes`/`user_profiles` definitions above aren't checked into the repo as migration files — they're reconstructed here from what the code reads and writes, so treat them as a starting point and adjust to whatever you actually provisioned in your Supabase dashboard. `groups_v2.sql`, `group_chat.sql`, and `coach_mode.sql` are the three schema files that *are* authoritative and versioned.
 
-## 13. Running & building
+## 13. Recently added: log delete fix, yearly calendar, coach recipe invites in chat
+
+**The delete button in "My Log" didn't visibly remove an entry.** `foodLog.ts`'s `deleteEntry` fired the Supabase delete but never touched local state directly — the entry list only refreshed via a realtime `postgres_changes` subscription filtered on `user_id=eq.*`. Postgres only ships primary-key columns in a `DELETE` event's `old` record unless a table has `replica identity full`; `food_logs` didn't, so that filter could never match a delete and the event silently never arrived (the row really was gone from the database — navigating to a different day and back proved it, since that path calls a direct reload instead of waiting on realtime). **Fixed** two ways: `deleteEntry` now checks the delete's `error` and filters the entry out of local state itself on success, so it's correct independent of realtime; and `supabase/coach_mode.sql`'s `food_logs` table now sets `replica identity full`, so every other subscriber (the year-calendar heatmap below included) also gets live delete updates, not just the single-day list.
+
+**A GitHub-style yearly activity heatmap for the log.** Stepping through the log one day at a time was too slow to get a sense of a whole month or year. A calendar icon next to the day-nav arrows in `DailyLogView.tsx` (arrows still work exactly as before — this is additive) opens `LogCalendar.tsx`: one square per day of the *current calendar year*, laid out exactly like GitHub's own contribution graph (weeks as columns, Sun–Sat rows, month labels along the top). Colors come from a new pure function, [`lib/logStatus.ts`](src/renderer/src/lib/logStatus.ts)'s `getDayStatus()`:
+- **Gray** — no entries logged that day, or logged but under target with nothing over.
+- **Green** — every macro (calories/protein/carbs/fat) is within ±10% of that day's target.
+- **Yellow** — any macro is more than 10% over its target.
+
+A new hook, `useFoodLog`'s sibling `useYearFoodLog(userId, year)` in `foodLog.ts`, fetches the whole year's `food_logs` rows in one query and reduces them client-side into a `{ [logDate]: MacroSums }` map — targets themselves don't vary by day, so `calcMacroTargets()` (§7) is computed once and reused for all 365 cells. Clicking a day jumps `DailyLogView` straight to that date. The calendar always shows the year you're in right now, not a window around whichever date you'd navigated to with the arrows — if you'd stepped into a previous year via the arrows before opening it, no cell will be highlighted as "selected" since that date is out of the shown range.
+
+**A coach can suggest one of their own recipes directly inside the chat, not just via "Send to Client."** Previously the only way to get a recipe to a client was the card-level **Send to Client** button (§10) — sending it straight into their "From Coach" filter tab with no further interaction. Now `MessageThread.tsx` (the same 1:1 chat component used by both `DailyLogView`'s client-side view and `ClientDetail`'s coach-side view) supports attaching a recipe to a message:
+- **Attach** — a paperclip button next to the message input, shown only on the coach's side (when a `myRecipes` prop with at least one recipe is supplied — `App.tsx` passes the coach's own recipes through `CoachDashboard.tsx` → `ClientDetail.tsx` → `MessageThread.tsx`). Opens a small search-and-pick list, styled after the existing recipe picker in `DailyLogView.tsx`'s log-a-meal form. Picking one stages it as a removable chip above the input; sending the message carries it along.
+- **Invite bubble** — any message with a `sharedRecipe` attached renders as a distinct card instead of a plain text bubble: the recipe's name and a one-line macro summary, plus (on the recipient's side) a signature row with the coach's avatar and name — reusing identity props (`otherPartyName`/`otherPartyAvatar`) `MessageThread.tsx` already receives, no new identity field needed on the `Recipe` snapshot itself.
+- **Accept** — reuses the *existing* saved-recipes mechanism (`savedRecipes.ts`'s `saveRecipe()`/`isSaved()`, the same one a "From Coach" recipe already uses today) rather than a new table. Clicking Accept stamps the snapshot `creatorId: '__coach__', creatorName, creatorAvatar` — the exact shape `sendRecipeToClient()` already produces in `coachStore.ts` — and saves it, so it shows up under the Saved filter tab with the same "From Coach" badge and the same non-editable gate (`!isRecommended && !isFromCoach` in `MenuCard.tsx`/`RecipeDetail.tsx`) an ordinarily-sent recipe gets. Already-accepted invites show a disabled "Added ✓" state instead of the Accept button. `App.tsx` wires `isSaved`/`onSaveRecipe` through `DailyLogView.tsx` down to `MessageThread.tsx` on the client's viewing path only — the coach's own path (`ClientDetail.tsx`) never passes them, since a coach never needs to "accept" their own suggestion.
+
+`store/coachMessages.ts`'s `sendMessage()` gained a second, optional `recipe?: Recipe` parameter — when present, it's given a **fresh `crypto.randomUUID()`** as its `id` before being inserted into the message's new `shared_recipe` jsonb column, mirroring how `useCoachRecipes()` already overwrites a share's `id` for the same reason: so the same authored recipe sent to multiple clients, or resent to the same one, never collides in anyone's saved-recipes list.
+
+**Setup required:** the `food_logs replica identity full` line and the `coach_messages.shared_recipe` column both live in `supabase/coach_mode.sql` now, so a fresh run of that file picks them up automatically. If your project already ran `coach_mode.sql` before this change, use standalone patches 3 and 4 in §12's patch block instead of re-running the whole file — both are safe, idempotent, one-line changes.
+
+## 14. Running & building
 
 ```bash
 npm install
