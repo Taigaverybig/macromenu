@@ -143,6 +143,7 @@ export interface CoachMessage {
   body: string
   sentAt: string
   readAt: string | null
+  sharedRecipe?: Recipe | null   // optional recipe snapshot the coach attached to this message
 }
 
 declare global {

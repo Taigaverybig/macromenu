@@ -8,6 +8,7 @@ import { X, Copy, Check, Ban } from 'lucide-react'
 import { useCoachClients, ClientSummary } from '../store/coachStore'
 import { useFoodLog, todayLocalDate } from '../store/foodLog'
 import { calcMacroTargets } from '../lib/macroTargets'
+import { Recipe } from '../types'
 import ClientDetail from './ClientDetail'
 import styles from './CoachDashboard.module.css'
 
@@ -16,6 +17,7 @@ interface Props {
   coachName: string
   coachAvatar: string | null
   coachCode: string | null
+  myRecipes?: Recipe[]
   onClose: () => void
 }
 
@@ -40,7 +42,7 @@ function formatLastActive(iso: string | null): string {
   return `Active ${Math.floor(hours / 24)}d ago`
 }
 
-export default function CoachDashboard({ coachId, coachName, coachAvatar, coachCode, onClose }: Props) {
+export default function CoachDashboard({ coachId, coachName, coachAvatar, coachCode, myRecipes, onClose }: Props) {
   const { loading, clients, pendingRequests, acceptRequest, declineRequest } = useCoachClients(coachId)
   const [selected, setSelected] = useState<ClientSummary | null>(null)
 
@@ -51,6 +53,7 @@ export default function CoachDashboard({ coachId, coachName, coachAvatar, coachC
         coachId={coachId}
         coachName={coachName}
         coachAvatar={coachAvatar}
+        myRecipes={myRecipes}
         onBack={() => setSelected(null)}
         onClose={onClose}
       />

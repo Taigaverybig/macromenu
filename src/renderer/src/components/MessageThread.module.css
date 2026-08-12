@@ -67,6 +67,122 @@
 .bubbleBody { font-size: 0.87rem; line-height: 1.4; white-space: pre-wrap; word-break: break-word; }
 .bubbleTime { font-size: 0.65rem; opacity: 0.7; align-self: flex-end; }
 
+/* ── Recipe invite bubble ────────────────────────────────────────────────── */
+.bubbleRecipe {
+  max-width: 82%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.9rem;
+  background: rgba(220, 38, 38, 0.1);
+  border: 1px solid rgba(220, 38, 38, 0.3);
+  color: #f3f4f6;
+}
+.recipeSignature {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  color: #9ca3af;
+  margin-bottom: 0.15rem;
+}
+.recipeSignatureAvatar {
+  width: 18px; height: 18px;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: #2a2a2a;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.recipeSignatureAvatar .avatarInitial { font-size: 0.6rem; }
+.recipeName { font-size: 0.92rem; font-weight: 700; color: #fff; }
+.recipeMacros { font-size: 0.72rem; color: #d1d5db; }
+.recipeActions { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.15rem; }
+.viewRecipeBtn {
+  background: none; border: none; color: #9ca3af;
+  font-size: 0.75rem; font-weight: 600; cursor: pointer; padding: 0;
+  text-decoration: underline;
+}
+.viewRecipeBtn:hover { color: #f3f4f6; }
+.acceptBtn {
+  display: flex; align-items: center; gap: 0.3rem;
+  background: #dc2626; color: #fff; border: none;
+  padding: 0.35rem 0.7rem; border-radius: 0.5rem;
+  font-size: 0.75rem; font-weight: 700; cursor: pointer;
+}
+.acceptBtn:hover { background: #ef4444; }
+.acceptedBtn {
+  display: flex; align-items: center; gap: 0.3rem;
+  background: rgba(255, 255, 255, 0.08); color: #9ca3af; border: none;
+  padding: 0.35rem 0.7rem; border-radius: 0.5rem;
+  font-size: 0.75rem; font-weight: 700; cursor: default;
+}
+
+/* ── Attach-recipe picker ────────────────────────────────────────────────── */
+.attachPicker {
+  margin: 0 0.75rem 0.5rem;
+  padding: 0.6rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.7rem;
+  max-height: 200px;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+.attachPickerSearch {
+  width: 100%; box-sizing: border-box;
+  padding: 0.5rem 0.7rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.55rem;
+  color: #fff; font-size: 0.82rem; outline: none;
+  margin-bottom: 0.4rem;
+}
+.attachPickerSearch:focus { border-color: #dc2626; }
+.attachPickerSearch::placeholder { color: #4b5563; }
+.attachPickerRow {
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; box-sizing: border-box;
+  padding: 0.45rem 0.6rem;
+  background: transparent;
+  border: none; border-radius: 0.5rem;
+  color: #f3f4f6; font-size: 0.8rem; cursor: pointer; text-align: left;
+}
+.attachPickerRow:hover { background: rgba(255, 255, 255, 0.06); }
+.attachPickerMacros { font-size: 0.68rem; color: #6b7280; }
+.attachPickerEmpty { font-size: 0.75rem; color: #6b7280; text-align: center; padding: 0.5rem 0; margin: 0; }
+
+/* ── Attach chip (staged recipe before sending) ─────────────────────────── */
+.attachChip {
+  display: flex; align-items: center; gap: 0.4rem;
+  margin: 0 0.75rem 0.5rem;
+  padding: 0.35rem 0.6rem;
+  background: rgba(220, 38, 38, 0.12);
+  border: 1px solid rgba(220, 38, 38, 0.3);
+  border-radius: 0.5rem;
+  color: #f3f4f6; font-size: 0.78rem;
+  flex-shrink: 0;
+  width: fit-content;
+}
+.attachChipRemove {
+  background: none; border: none; color: #9ca3af; cursor: pointer;
+  display: flex; align-items: center; padding: 0;
+}
+.attachChipRemove:hover { color: #fff; }
+
+.attachBtn {
+  width: 38px; height: 38px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.06);
+  color: #d1d5db;
+  border: none;
+  border-radius: 0.7rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.attachBtn:hover { background: rgba(255, 255, 255, 0.12); }
+
 .inputRow {
   display: flex;
   gap: 0.5rem;

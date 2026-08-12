@@ -163,13 +163,14 @@ create policy "parties_delete_shared_recipes" on public.coach_shared_recipes for
 
 -- ── 5. coach_messages — 1:1 chat ────────────────────────────────────────────
 create table public.coach_messages (
-  id        uuid primary key default gen_random_uuid(),
-  coach_id  uuid not null references auth.users(id) on delete cascade,
-  client_id uuid not null references auth.users(id) on delete cascade,
-  sender_id uuid not null references auth.users(id),
-  body      text not null,
-  sent_at   timestamptz not null default now(),
-  read_at   timestamptz
+  id            uuid primary key default gen_random_uuid(),
+  coach_id      uuid not null references auth.users(id) on delete cascade,
+  client_id     uuid not null references auth.users(id) on delete cascade,
+  sender_id     uuid not null references auth.users(id),
+  body          text not null,
+  shared_recipe jsonb,   -- optional recipe snapshot the coach attached to this message
+  sent_at       timestamptz not null default now(),
+  read_at       timestamptz
 );
 alter table public.coach_messages enable row level security;
 

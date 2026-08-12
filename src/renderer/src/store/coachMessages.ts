@@ -5,17 +5,18 @@
  */
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from './supabase'
-import { CoachMessage } from '../types'
+import { CoachMessage, Recipe } from '../types'
 
 function dbToMessage(row: Record<string, unknown>): CoachMessage {
   return {
-    id:        row.id as string,
-    coachId:   row.coach_id as string,
-    clientId:  row.client_id as string,
-    senderId:  row.sender_id as string,
-    body:      row.body as string,
-    sentAt:    row.sent_at as string,
-    readAt:    (row.read_at as string | null) ?? null,
+    id:           row.id as string,
+    coachId:      row.coach_id as string,
+    clientId:     row.client_id as string,
+    senderId:     row.sender_id as string,
+    body:         row.body as string,
+    sentAt:       row.sent_at as string,
+    readAt:       (row.read_at as string | null) ?? null,
+    sharedRecipe: (row.shared_recipe as Recipe | null) ?? null,
   }
 }
 
@@ -51,11 +52,17 @@ export function useCoachMessages(coachId: string | null, clientId: string | null
     return () => { supabase!.removeChannel(channel) }
   }, [coachId, clientId, load])
 
-  async function sendMessage(body: string) {
-    if (!supabase || !coachId || !clientId || !myUserId || !body.trim()) return
-    await supabase.from('coach_messages').insert({
-      coach_id: coachId, client_id: clientId, sender_id: myUserId, body: body.trim(),
+  async function sendMessage(body: string, recipe?: Recipe) {
+    if (!supabase || !coachId || !clientId || !myUserId) return
+    if (!body.trim() && !recipe) return
+    // A fresh id (not the coach's original recipe id) so the same recipe sent
+    // to multiple clients — or resent — never collides in anyone's saved list.
+    const snapshot = recipe ? { ...recipe, id: crypto.randomUUID() } : null
+    const { error } = await supabase.from('coach_messages').insert({
+      coach_id: coachId, client_id: clientId, sender_id: myUserId,
+      body: body.trim(), shared_recipe: snapshot,
     })
+    if (error) console.error('Failed to send message:', error.message)
   }
 
   async function markThreadRead() {

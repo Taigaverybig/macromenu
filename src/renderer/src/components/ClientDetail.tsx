@@ -7,7 +7,7 @@ import { ArrowLeft, X } from 'lucide-react'
 import { ClientSummary } from '../store/coachStore'
 import { useFoodLog, MEAL_SLOTS, todayLocalDate, addDays } from '../store/foodLog'
 import { calcMacroTargets } from '../lib/macroTargets'
-import { MealSlot } from '../types'
+import { MealSlot, Recipe } from '../types'
 import MessageThread from './MessageThread'
 import styles from './CoachDashboard.module.css'
 
@@ -16,6 +16,7 @@ interface Props {
   coachId: string
   coachName: string
   coachAvatar: string | null
+  myRecipes?: Recipe[]
   onBack: () => void
   onClose: () => void
 }
@@ -31,7 +32,7 @@ function formatDateLabel(date: string): string {
   return new Date(date + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 }
 
-export default function ClientDetail({ client, coachId, onBack, onClose }: Props) {
+export default function ClientDetail({ client, coachId, myRecipes, onBack, onClose }: Props) {
   const [date, setDate] = useState(todayLocalDate())
   const log = useFoodLog(client.id, date)
   const targets = client.profileData ? calcMacroTargets(client.profileData) : null
@@ -94,6 +95,7 @@ export default function ClientDetail({ client, coachId, onBack, onClose }: Props
             myUserId={coachId}
             otherPartyName={client.name}
             otherPartyAvatar={client.avatar}
+            myRecipes={myRecipes}
           />
         </div>
 

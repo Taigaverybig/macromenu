@@ -946,6 +946,9 @@ function MainApp({
           profileData={activeProfile.profileData}
           pickableRecipes={dedupeRecipes([...recipes, ...coachRecipes.recipes, ...savedStore.savedRecipes])}
           coach={coachLink.coach}
+          isSaved={savedStore.isSaved}
+          onSaveRecipe={savedStore.saveRecipe}
+          onViewRecipe={setViewRecipe}
           onClose={() => setShowDailyLog(false)}
         />
       )}
@@ -956,6 +959,7 @@ function MainApp({
           coachName={activeProfile.name}
           coachAvatar={activeProfile.avatar}
           coachCode={activeProfile.coachCode}
+          myRecipes={recipes.filter(r => !r.creatorId || r.creatorId === activeProfile.id)}
           onClose={() => setShowCoachDashboard(false)}
         />
       )}
