@@ -10,7 +10,7 @@
  */
 import React, { useState } from 'react'
 import { X, Copy, Crown, Shield, Check, Ban, MessageCircle } from 'lucide-react'
-import { GroupRole } from '../types'
+import { GroupRole, Recipe } from '../types'
 import { useGroupMembership, getGroupCode } from '../store/groupAdmin'
 import GroupChat from './GroupChat'
 import styles from './GroupPage.module.css'
@@ -21,6 +21,8 @@ interface Props {
   groupId: string
   myProfileId: string | null
   membership: Membership
+  pickableRecipes?: Recipe[]
+  onViewRecipe?: (recipe: Recipe) => void
   onEnterGroup: (groupId: string, code: string) => void
   onLeftGroup: () => void
   onClose: () => void
@@ -46,7 +48,7 @@ function Avatar({ name, avatar }: { name: string; avatar: string | null }) {
   )
 }
 
-export default function GroupPage({ groupId, myProfileId, membership: m, onEnterGroup, onLeftGroup, onClose }: Props) {
+export default function GroupPage({ groupId, myProfileId, membership: m, pickableRecipes, onViewRecipe, onEnterGroup, onLeftGroup, onClose }: Props) {
   const inGroup = groupId !== 'solo'
   // Chat is the default landing tab — it's what you almost always want to
   // check first when opening a group you're already in.
@@ -351,7 +353,15 @@ export default function GroupPage({ groupId, myProfileId, membership: m, onEnter
 
             {tab === 'overview' && (<>{renderOverview()}{renderMembers()}</>)}
             {tab === 'requests' && m.isAdmin && renderRequests()}
-            {tab === 'chat'     && myProfileId && <GroupChat groupId={groupId} myUserId={myProfileId} members={m.members} />}
+            {tab === 'chat'     && myProfileId && (
+              <GroupChat
+                groupId={groupId}
+                myUserId={myProfileId}
+                members={m.members}
+                pickableRecipes={pickableRecipes}
+                onViewRecipe={onViewRecipe}
+              />
+            )}
             {tab === 'settings' && renderSettings()}
           </>
         )}

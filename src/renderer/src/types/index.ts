@@ -53,6 +53,7 @@ export interface GroupMessage {
   senderId: string
   body: string
   sentAt: string
+  sharedRecipe?: Recipe | null   // optional recipe snapshot suggested into the chat
 }
 
 export interface JoinRequest {

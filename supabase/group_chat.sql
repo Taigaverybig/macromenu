@@ -7,11 +7,12 @@
 -- ============================================================================
 
 create table public.group_messages (
-  id        uuid primary key default gen_random_uuid(),
-  group_id  uuid not null references public.groups(id) on delete cascade,
-  sender_id uuid not null references auth.users(id),
-  body      text not null,
-  sent_at   timestamptz not null default now()
+  id            uuid primary key default gen_random_uuid(),
+  group_id      uuid not null references public.groups(id) on delete cascade,
+  sender_id     uuid not null references auth.users(id),
+  body          text not null,
+  shared_recipe jsonb,   -- optional recipe snapshot suggested into the chat
+  sent_at       timestamptz not null default now()
 );
 
 alter table public.group_messages enable row level security;

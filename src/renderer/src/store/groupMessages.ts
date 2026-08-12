@@ -5,15 +5,16 @@
  */
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from './supabase'
-import { GroupMessage } from '../types'
+import { GroupMessage, Recipe } from '../types'
 
 function dbToMessage(row: Record<string, unknown>): GroupMessage {
   return {
-    id:       row.id as string,
-    groupId:  row.group_id as string,
-    senderId: row.sender_id as string,
-    body:     row.body as string,
-    sentAt:   row.sent_at as string,
+    id:           row.id as string,
+    groupId:      row.group_id as string,
+    senderId:     row.sender_id as string,
+    body:         row.body as string,
+    sentAt:       row.sent_at as string,
+    sharedRecipe: (row.shared_recipe as Recipe | null) ?? null,
   }
 }
 
@@ -56,11 +57,12 @@ export function useGroupMessages(groupId: string, myUserId: string | null) {
     return () => { supabase!.removeChannel(channel) }
   }, [groupId, inGroup])
 
-  async function sendMessage(body: string) {
-    if (!supabase || !myUserId || !body.trim()) return
+  async function sendMessage(body: string, recipe?: Recipe) {
+    if (!supabase || !myUserId) return
+    if (!body.trim() && !recipe) return
     const { error } = await supabase
       .from('group_messages')
-      .insert({ group_id: groupId, sender_id: myUserId, body: body.trim() })
+      .insert({ group_id: groupId, sender_id: myUserId, body: body.trim(), shared_recipe: recipe ?? null })
     if (error) console.error('Failed to send group message:', error.message)
   }
 

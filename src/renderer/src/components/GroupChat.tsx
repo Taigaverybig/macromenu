@@ -5,8 +5,8 @@
  * from the member list GroupPage already has loaded — no extra fetch.
  */
 import React, { useState, useEffect, useRef } from 'react'
-import { Send } from 'lucide-react'
-import { GroupMember } from '../types'
+import { Send, UtensilsCrossed } from 'lucide-react'
+import { GroupMember, Recipe } from '../types'
 import { useGroupMessages } from '../store/groupMessages'
 import { isSameLocalDay, formatDateSeparator } from '../lib/chatDates'
 import styles from './GroupPage.module.css'
@@ -15,15 +15,20 @@ interface Props {
   groupId: string
   myUserId: string
   members: GroupMember[]
+  /** Recipes members can suggest into the chat — own + group + saved, already deduped by the caller. */
+  pickableRecipes?: Recipe[]
+  onViewRecipe?: (recipe: Recipe) => void
 }
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 }
 
-export default function GroupChat({ groupId, myUserId, members }: Props) {
+export default function GroupChat({ groupId, myUserId, members, pickableRecipes, onViewRecipe }: Props) {
   const { loading, messages, sendMessage } = useGroupMessages(groupId, myUserId)
   const [draft, setDraft] = useState('')
+  const [showPicker, setShowPicker] = useState(false)
+  const [pickerSearch, setPickerSearch] = useState('')
   const bottomRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ block: 'end' }) }, [messages.length])
@@ -39,6 +44,17 @@ export default function GroupChat({ groupId, myUserId, members }: Props) {
     sendMessage(draft)
     setDraft('')
   }
+
+  function suggestRecipe(recipe: Recipe) {
+    sendMessage('', recipe)
+    setShowPicker(false)
+    setPickerSearch('')
+  }
+
+  const canSuggest = Boolean(pickableRecipes && pickableRecipes.length > 0)
+  const filteredRecipes = (pickableRecipes ?? [])
+    .filter(r => r.name.toLowerCase().includes(pickerSearch.toLowerCase()))
+    .slice(0, 25)
 
   return (
     <div className={styles.chatCard}>
@@ -66,10 +82,30 @@ export default function GroupChat({ groupId, myUserId, members }: Props) {
                     <span className={styles.chatSenderName}>{sender.name}</span>
                   </div>
                 )}
-                <div className={mine ? styles.chatBubbleMine : styles.chatBubbleTheirs}>
-                  <span className={styles.chatBody}>{msg.body}</span>
-                  <span className={styles.chatTime}>{formatTime(msg.sentAt)}</span>
-                </div>
+                {msg.sharedRecipe ? (
+                  <button
+                    type="button"
+                    className={mine ? styles.chatRecipeMine : styles.chatRecipeTheirs}
+                    onClick={() => onViewRecipe?.(msg.sharedRecipe!)}
+                  >
+                    <div className={styles.chatRecipeThumb}>
+                      {msg.sharedRecipe.image
+                        ? <img src={msg.sharedRecipe.image} alt={msg.sharedRecipe.name} className={styles.chatRecipeThumbImg} />
+                        : <span className={styles.chatRecipeThumbPlaceholder}>🍽️</span>
+                      }
+                    </div>
+                    <div className={styles.chatRecipeInfo}>
+                      <span className={styles.chatRecipeName}>{msg.sharedRecipe.name}</span>
+                      <span className={styles.chatRecipeMacros}>{Math.round(msg.sharedRecipe.totalCalories)} kcal</span>
+                    </div>
+                    <span className={styles.chatTime}>{formatTime(msg.sentAt)}</span>
+                  </button>
+                ) : (
+                  <div className={mine ? styles.chatBubbleMine : styles.chatBubbleTheirs}>
+                    <span className={styles.chatBody}>{msg.body}</span>
+                    <span className={styles.chatTime}>{formatTime(msg.sentAt)}</span>
+                  </div>
+                )}
               </div>
             </React.Fragment>
           )
@@ -77,7 +113,43 @@ export default function GroupChat({ groupId, myUserId, members }: Props) {
         <div ref={bottomRef} />
       </div>
 
+      {showPicker && (
+        <div className={styles.chatRecipePicker}>
+          <input
+            className={styles.chatRecipePickerSearch}
+            placeholder="Search recipes to suggest…"
+            value={pickerSearch}
+            onChange={e => setPickerSearch(e.target.value)}
+            autoFocus
+          />
+          {filteredRecipes.length === 0 && <p className={styles.chatRecipePickerEmpty}>No recipes match.</p>}
+          {filteredRecipes.map(r => (
+            <button key={r.id} type="button" className={styles.chatRecipePickerRow} onClick={() => suggestRecipe(r)}>
+              <div className={styles.chatRecipeThumb}>
+                {r.image
+                  ? <img src={r.image} alt={r.name} className={styles.chatRecipeThumbImg} />
+                  : <span className={styles.chatRecipeThumbPlaceholder}>🍽️</span>
+                }
+              </div>
+              <span>{r.name}</span>
+              <span className={styles.chatRecipePickerMacros}>{Math.round(r.totalCalories)} kcal</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       <form className={styles.chatInputRow} onSubmit={handleSubmit}>
+        {canSuggest && (
+          <button
+            type="button"
+            className={styles.chatSuggestBtn}
+            onClick={() => setShowPicker(v => !v)}
+            aria-label="Suggest a recipe"
+            title="Suggest a recipe"
+          >
+            <UtensilsCrossed size={16} />
+          </button>
+        )}
         <input
           className={styles.chatInput}
           placeholder="Message the group…"

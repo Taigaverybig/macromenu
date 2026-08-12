@@ -920,6 +920,8 @@ function MainApp({
           groupId={groupId}
           myProfileId={activeProfile?.id ?? null}
           membership={groupMembership}
+          pickableRecipes={dedupeRecipes([...recipes, ...savedStore.savedRecipes])}
+          onViewRecipe={setViewRecipe}
           onEnterGroup={onEnterGroup}
           onLeftGroup={() => { onLeaveGroup(); setShowGroupPage(false) }}
           onClose={() => setShowGroupPage(false)}
