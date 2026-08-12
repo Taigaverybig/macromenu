@@ -2,7 +2,10 @@
 .overlay {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  /* Above the full-screen "page" views (GroupPage/DailyLogView/CoachDashboard
+     at 200, LogCalendar at 210) so it's visible when opened from inside one
+     — e.g. clicking a recipe suggested in group chat or a coach chat invite. */
+  z-index: 250;
   display: flex;
   align-items: center;
   justify-content: center;
