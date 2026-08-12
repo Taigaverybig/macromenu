@@ -4,11 +4,12 @@
  * This is the real data source the Coach Dashboard reads for a client.
  */
 import React, { useState } from 'react'
-import { X, ChevronLeft, ChevronRight, Plus, Trash2, MessageCircle } from 'lucide-react'
+import { X, ChevronLeft, ChevronRight, Calendar, Plus, Trash2, MessageCircle } from 'lucide-react'
 import { ProfileData, UserProfile, Recipe, MealSlot, FoodLogEntry } from '../types'
 import { useFoodLog, MEAL_SLOTS, todayLocalDate, addDays, MacroSums } from '../store/foodLog'
 import { calcMacroTargets, MacroTargets } from '../lib/macroTargets'
 import MessageThread from './MessageThread'
+import LogCalendar from './LogCalendar'
 import styles from './DailyLogView.module.css'
 
 interface Props {
@@ -16,6 +17,9 @@ interface Props {
   profileData: ProfileData | null
   pickableRecipes: Recipe[]
   coach: UserProfile | null
+  isSaved?: (recipeId: string) => boolean
+  onSaveRecipe?: (recipe: Recipe) => Promise<void>
+  onViewRecipe?: (recipe: Recipe) => void
   onClose: () => void
 }
 
@@ -30,11 +34,12 @@ function formatDateLabel(date: string): string {
   return new Date(date + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 }
 
-export default function DailyLogView({ userId, profileData, pickableRecipes, coach, onClose }: Props) {
+export default function DailyLogView({ userId, profileData, pickableRecipes, coach, isSaved, onSaveRecipe, onViewRecipe, onClose }: Props) {
   const [date, setDate] = useState(todayLocalDate())
   const log = useFoodLog(userId, date)
   const [openSlot, setOpenSlot] = useState<MealSlot | null>(null)
   const [showMessages, setShowMessages] = useState(false)
+  const [showCalendar, setShowCalendar] = useState(false)
 
   const targets = profileData ? calcMacroTargets(profileData) : null
   const isFuture = date > todayLocalDate()
@@ -52,7 +57,18 @@ export default function DailyLogView({ userId, profileData, pickableRecipes, coa
           <button className={styles.dateNavBtn} onClick={() => setDate(d => addDays(d, -1))}><ChevronLeft size={16} /></button>
           <span className={styles.dateLabel}>{formatDateLabel(date)}</span>
           <button className={styles.dateNavBtn} disabled={isFuture} onClick={() => setDate(d => addDays(d, 1))}><ChevronRight size={16} /></button>
+          <button className={styles.dateNavBtn} onClick={() => setShowCalendar(true)} aria-label="View year calendar"><Calendar size={16} /></button>
         </div>
+
+        {showCalendar && (
+          <LogCalendar
+            userId={userId}
+            profileData={profileData}
+            selectedDate={date}
+            onSelectDate={setDate}
+            onClose={() => setShowCalendar(false)}
+          />
+        )}
 
         {coach && (
           <div className={styles.coachBanner} onClick={() => setShowMessages(v => !v)}>
@@ -64,7 +80,16 @@ export default function DailyLogView({ userId, profileData, pickableRecipes, coa
         )}
         {coach && showMessages && (
           <div style={{ marginBottom: '1rem' }}>
-            <MessageThread coachId={coach.id} clientId={userId} myUserId={userId} otherPartyName={coach.name} otherPartyAvatar={coach.avatar} />
+            <MessageThread
+              coachId={coach.id}
+              clientId={userId}
+              myUserId={userId}
+              otherPartyName={coach.name}
+              otherPartyAvatar={coach.avatar}
+              isSaved={isSaved}
+              onSaveRecipe={onSaveRecipe}
+              onViewRecipe={onViewRecipe}
+            />
           </div>
         )}
 

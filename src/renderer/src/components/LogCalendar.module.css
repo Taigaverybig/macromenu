@@ -1,0 +1,132 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 210;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.panel {
+  background: #17171d;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1rem;
+  width: 100%;
+  max-width: 780px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+.title { font-size: 1.05rem; font-weight: 800; color: #fff; margin: 0; }
+.closeBtn {
+  background: none; border: none; color: #9ca3af; cursor: pointer;
+  padding: 0.35rem; display: flex; align-items: center; border-radius: 0.5rem;
+}
+.closeBtn:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+
+.scrollArea {
+  overflow-x: auto;
+  padding: 1.25rem;
+}
+
+.chartRow {
+  display: flex;
+  gap: 0.5rem;
+  width: max-content;
+}
+
+.weekdayCol {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 17px;   /* aligns with the row below the month labels */
+}
+.weekdayLabel {
+  height: 11px;
+  line-height: 11px;
+  font-size: 0.62rem;
+  color: #6b7280;
+}
+
+.monthRow {
+  display: flex;
+  gap: 3px;
+  height: 14px;
+  margin-bottom: 3px;
+}
+.monthLabel {
+  position: relative;
+  width: 11px;
+}
+.monthLabelText {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  font-size: 0.65rem;
+  color: #9ca3af;
+  font-weight: 600;
+}
+
+.grid {
+  display: flex;
+  gap: 3px;
+}
+.weekCol {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cell, .cellPad {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  padding: 0;
+  border: none;
+}
+.cellPad { background: transparent; }
+
+.cell { cursor: pointer; }
+.cell:hover:not(:disabled) { outline: 1px solid rgba(255, 255, 255, 0.5); outline-offset: 1px; }
+.cell:disabled { cursor: default; }
+
+.cellGray   { background: rgba(255, 255, 255, 0.09); }
+.cellGreen  { background: #16a34a; }
+.cellYellow { background: #eab308; }
+.cellFuture { opacity: 0.35; }
+.cellSelected { outline: 1.5px solid #fff; outline-offset: 1px; }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0.85rem 1.25rem 1.1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  color: #9ca3af;
+}
+.legendSwatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  display: inline-block;
+}

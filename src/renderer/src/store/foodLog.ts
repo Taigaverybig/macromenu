@@ -106,3 +106,47 @@ export function useFoodLog(userId: string | null, date: string) {
 
   return { loading, entries, byMeal, totals, logEntry, deleteEntry }
 }
+
+// ── Year summary — powers the calendar heatmap ──────────────────────────────
+
+export type YearLogMap = Record<string, MacroSums>   // logDate (YYYY-MM-DD) → totals for that day
+
+export function useYearFoodLog(userId: string | null, year: number) {
+  const [loading, setLoading] = useState(true)
+  const [byDate,  setByDate]  = useState<YearLogMap>({})
+
+  const load = useCallback(async () => {
+    if (!supabase || !userId) { setByDate({}); setLoading(false); return }
+    setLoading(true)
+    const { data, error } = await supabase
+      .from('food_logs').select('log_date, calories, protein, carbs, fat')
+      .eq('user_id', userId)
+      .gte('log_date', `${year}-01-01`).lte('log_date', `${year}-12-31`)
+    if (error) { console.error('Failed to load yearly food log:', error.message); setByDate({}); setLoading(false); return }
+    const map: YearLogMap = {}
+    for (const row of data ?? []) {
+      const d = row.log_date as string
+      const acc = map[d] ?? { calories: 0, protein: 0, carbs: 0, fat: 0 }
+      acc.calories += Number(row.calories) || 0
+      acc.protein  += Number(row.protein)  || 0
+      acc.carbs    += Number(row.carbs)    || 0
+      acc.fat      += Number(row.fat)      || 0
+      map[d] = acc
+    }
+    setByDate(map)
+    setLoading(false)
+  }, [userId, year])
+
+  useEffect(() => { load() }, [load])
+
+  useEffect(() => {
+    if (!supabase || !userId) return
+    const channel = supabase
+      .channel(`food_log_year_${userId}_${year}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'food_logs', filter: `user_id=eq.${userId}` }, load)
+      .subscribe()
+    return () => { supabase!.removeChannel(channel) }
+  }, [userId, year, load])
+
+  return { loading, byDate }
+}
