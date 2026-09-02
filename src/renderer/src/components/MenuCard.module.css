@@ -244,6 +244,21 @@
 }
 
 /* ── Bottom row ─────────────────────────────────────────────── */
+.bottomGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.timeRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  color: #9ca3af;
+  font-size: 11px;
+}
+
 .bottomRow {
   display: flex;
   align-items: center;

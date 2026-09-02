@@ -29,6 +29,9 @@ export interface Recipe {
   creatorAvatar?: string | null
   // Optional instructional video (e.g. a YouTube link)
   videoUrl?: string | null
+  // Estimated total time to make the dish, in minutes — includes prep
+  // (e.g. chopping vegetables), not just active cook time.
+  totalTimeMinutes?: number | null
 }
 
 export interface Group {

@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react'
 import { Recipe, Ingredient, Category } from '../types'
-import { X, Plus, Trash2, ImagePlus, ChevronDown, Video } from 'lucide-react'
+import { X, Plus, Trash2, ImagePlus, ChevronDown, Video, Clock } from 'lucide-react'
 import { v4 as uuidv4 } from 'uuid'
 import styles from './RecipeForm.module.css'
 
@@ -209,6 +209,7 @@ export default function RecipeForm({ initial, onSave, onClose }: Props) {
   const [description, setDescription] = useState(initial?.description ?? '')
   const [category, setCategory]       = useState<Category>((initial?.category as Category) ?? 'Lunch')
   const [servings, setServings]       = useState(initial?.servings ?? 1)
+  const [totalTime, setTotalTime]     = useState(initial?.totalTimeMinutes != null ? String(initial.totalTimeMinutes) : '')
   const [descOpen, setDescOpen]       = useState(!!(initial?.description))
   const [image, setImage]             = useState<string | null>(initial?.image ?? null)
   const [videoUrl, setVideoUrl]       = useState(initial?.videoUrl ?? '')
@@ -259,6 +260,7 @@ export default function RecipeForm({ initial, onSave, onClose }: Props) {
       servings,
       image,
       videoUrl: videoUrl.trim() || null,
+      totalTimeMinutes: totalTime.trim() ? Math.max(0, parseInt(totalTime, 10)) : null,
       ingredients,
       ...calcTotals(ingredients, servings),
     })
@@ -331,6 +333,20 @@ export default function RecipeForm({ initial, onSave, onClose }: Props) {
                 className={styles.inputCenter}
                 value={servings}
                 onChange={e => setServings(Math.max(1, parseInt(e.target.value) || 1))}
+              />
+            </div>
+            <div className={styles.servingsWrap}>
+              <label className={styles.servingsLabel}>
+                <Clock size={12} style={{ verticalAlign: -2, marginRight: 4 }} />
+                Total time (min)
+              </label>
+              <input
+                type="number"
+                min={0}
+                placeholder="e.g. 35"
+                className={styles.inputCenter}
+                value={totalTime}
+                onChange={e => setTotalTime(e.target.value)}
               />
             </div>
           </div>

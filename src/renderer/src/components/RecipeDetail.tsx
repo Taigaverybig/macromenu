@@ -1,9 +1,10 @@
 import React, { useState } from 'react'
 import { Recipe } from '../types'
-import { X, Flame, Pencil, ChevronDown, UtensilsCrossed, Bookmark, Play, Dumbbell, ExternalLink } from 'lucide-react'
+import { X, Flame, Pencil, ChevronDown, UtensilsCrossed, Bookmark, Play, Dumbbell, ExternalLink, Clock } from 'lucide-react'
 import MacroBadge from './MacroBadge'
 import { Saver } from '../store/savedRecipes'
 import { toYouTubeEmbedUrl } from '../lib/youtube'
+import { formatDuration } from '../lib/duration'
 import styles from './RecipeDetail.module.css'
 
 interface Props {
@@ -55,6 +56,12 @@ export default function RecipeDetail({ recipe, onClose, onEdit, isSaved, onSave,
             <div className={styles.titleRow}>
               <h2 className={styles.recipeName}>{recipe.name}</h2>
               <span className={styles.categoryTag}>{recipe.category}</span>
+              {recipe.totalTimeMinutes != null && (
+                <span className={styles.timeTag}>
+                  <Clock size={12} style={{ verticalAlign: -2, marginRight: 4 }} />
+                  {formatDuration(recipe.totalTimeMinutes)}
+                </span>
+              )}
             </div>
 
             {/* Creator info */}

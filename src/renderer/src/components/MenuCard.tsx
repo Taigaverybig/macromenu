@@ -1,7 +1,8 @@
 import React from 'react'
 import { Recipe } from '../types'
 import { Saver } from '../store/savedRecipes'
-import { Pencil, Trash2, Flame, Plus, Minus, Heart, UtensilsCrossed, Bookmark, Dumbbell, Send } from 'lucide-react'
+import { Pencil, Trash2, Flame, Plus, Minus, Heart, UtensilsCrossed, Bookmark, Dumbbell, Send, Clock } from 'lucide-react'
+import { formatDuration } from '../lib/duration'
 import styles from './MenuCard.module.css'
 
 interface Props {
@@ -160,42 +161,51 @@ export default function MenuCard({ recipe, onView, onEdit, onDelete, onAdd, onRe
           </div>
         </div>
 
-        <div className={styles.bottomRow}>
-          <div className={styles.macros}>
-            <div className={styles.calories}>
-              <Flame size={12} className="text-orange-400" />
-              <span className={styles.calValue}>{Math.round(recipe.totalCalories)}</span>
-              <span className={styles.calUnit}>kcal</span>
+        <div className={styles.bottomGroup}>
+          {recipe.totalTimeMinutes != null && (
+            <div className={styles.timeRow}>
+              <Clock size={11} />
+              {formatDuration(recipe.totalTimeMinutes)}
             </div>
-            <div className={styles.macroNums}>
-              <span className="text-blue-400 font-semibold">{Math.round(recipe.totalProtein)}<span className="text-gray-600 font-normal">g P</span></span>
-              <span className="text-yellow-400 font-semibold">{Math.round(recipe.totalCarbs)}<span className="text-gray-600 font-normal">g C</span></span>
-              <span className="text-orange-400 font-semibold">{Math.round(recipe.totalFat)}<span className="text-gray-600 font-normal">g F</span></span>
+          )}
+
+          <div className={styles.bottomRow}>
+            <div className={styles.macros}>
+              <div className={styles.calories}>
+                <Flame size={12} className="text-orange-400" />
+                <span className={styles.calValue}>{Math.round(recipe.totalCalories)}</span>
+                <span className={styles.calUnit}>kcal</span>
+              </div>
+              <div className={styles.macroNums}>
+                <span className="text-blue-400 font-semibold">{Math.round(recipe.totalProtein)}<span className="text-gray-600 font-normal">g P</span></span>
+                <span className="text-yellow-400 font-semibold">{Math.round(recipe.totalCarbs)}<span className="text-gray-600 font-normal">g C</span></span>
+                <span className="text-orange-400 font-semibold">{Math.round(recipe.totalFat)}<span className="text-gray-600 font-normal">g F</span></span>
+              </div>
+              {recipe.servings > 1 && (
+                <span className={styles.perServing}>/ serving</span>
+              )}
             </div>
-            {recipe.servings > 1 && (
-              <span className={styles.perServing}>/ serving</span>
+
+            {inTray ? (
+              <div className={styles.qtyControls} onClick={e => e.stopPropagation()}>
+                <button onClick={() => onRemoveOne(recipe.id)} className={styles.qtyBtn}>
+                  <Minus size={13} />
+                </button>
+                <span className={styles.qtyNum}>{trayCount}</span>
+                <button onClick={() => onAdd(recipe)} className={styles.qtyBtn}>
+                  <Plus size={13} />
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={e => { e.stopPropagation(); onAdd(recipe) }}
+                className={styles.addBtn}
+              >
+                <Plus size={13} />
+                Add
+              </button>
             )}
           </div>
-
-          {inTray ? (
-            <div className={styles.qtyControls} onClick={e => e.stopPropagation()}>
-              <button onClick={() => onRemoveOne(recipe.id)} className={styles.qtyBtn}>
-                <Minus size={13} />
-              </button>
-              <span className={styles.qtyNum}>{trayCount}</span>
-              <button onClick={() => onAdd(recipe)} className={styles.qtyBtn}>
-                <Plus size={13} />
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={e => { e.stopPropagation(); onAdd(recipe) }}
-              className={styles.addBtn}
-            >
-              <Plus size={13} />
-              Add
-            </button>
-          )}
         </div>
       </div>
     </div>
