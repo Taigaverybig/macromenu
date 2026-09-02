@@ -62,19 +62,43 @@
 .summaryRow {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
+  justify-content: center;
   margin-bottom: 0.6rem;
 }
 .summaryCalories { font-size: 1.5rem; font-weight: 800; color: #fff; }
-.summaryCaloriesTarget { font-size: 0.85rem; color: #6b7280; }
-.summaryBarTrack {
-  height: 8px;
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 9999px;
-  overflow: hidden;
-  margin-bottom: 0.75rem;
+
+/* ── Calorie ring — same red accent as Profile's ring, but actually fills
+   based on today's intake vs. target ────────────────────────────────────── */
+.ringWrap {
+  position: relative;
+  width: 140px;
+  height: 140px;
+  margin: 0 auto 0.75rem;
 }
-.summaryBarFill { height: 100%; background: #dc2626; border-radius: 9999px; transition: width 0.2s; }
+.ringSvg { transform: rotate(-90deg); }
+.ringTrack {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 10;
+}
+.ringFill {
+  fill: none;
+  stroke: #dc2626;
+  stroke-width: 10;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.3s ease;
+}
+.ringCenter {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.ringNum { font-size: 1.6rem; font-weight: 800; color: #fff; line-height: 1; }
+.ringUnit { font-size: 0.72rem; color: #6b7280; margin-top: 4px; }
+
 .summaryMacros { display: flex; justify-content: space-between; gap: 0.5rem; }
 .summaryMacro { flex: 1; text-align: center; }
 .summaryMacroVal { display: block; font-size: 0.95rem; font-weight: 700; color: #f3f4f6; }

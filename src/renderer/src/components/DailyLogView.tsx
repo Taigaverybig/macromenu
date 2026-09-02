@@ -115,17 +115,38 @@ export default function DailyLogView({ userId, profileData, pickableRecipes, coa
 
 // ── Summary ──────────────────────────────────────────────────────────────────
 
+function CalorieRing({ current, target }: { current: number; target: number }) {
+  const pct = Math.max(0, Math.min(100, Math.round((current / target) * 100)))
+  const r = 60
+  const c = 2 * Math.PI * r
+  const offset = c - (pct / 100) * c
+  return (
+    <div className={styles.ringWrap}>
+      <svg width={140} height={140} viewBox="0 0 140 140" className={styles.ringSvg}>
+        <circle cx={70} cy={70} r={r} className={styles.ringTrack} />
+        <circle
+          cx={70} cy={70} r={r}
+          className={styles.ringFill}
+          strokeDasharray={c}
+          strokeDashoffset={offset}
+        />
+      </svg>
+      <div className={styles.ringCenter}>
+        <span className={styles.ringNum}>{Math.round(current)}</span>
+        <span className={styles.ringUnit}>of {target} kcal</span>
+      </div>
+    </div>
+  )
+}
+
 function SummaryCard({ totals, targets }: { totals: MacroSums; targets: MacroTargets | null }) {
-  const pct = targets ? Math.min(100, Math.round((totals.calories / targets.dailyCalories) * 100)) : 0
   return (
     <div className={styles.summaryCard}>
-      <div className={styles.summaryRow}>
-        <span className={styles.summaryCalories}>{Math.round(totals.calories)} kcal</span>
-        {targets && <span className={styles.summaryCaloriesTarget}>of {targets.dailyCalories} target</span>}
-      </div>
-      {targets && (
-        <div className={styles.summaryBarTrack}>
-          <div className={styles.summaryBarFill} style={{ width: `${pct}%` }} />
+      {targets ? (
+        <CalorieRing current={totals.calories} target={targets.dailyCalories} />
+      ) : (
+        <div className={styles.summaryRow}>
+          <span className={styles.summaryCalories}>{Math.round(totals.calories)} kcal</span>
         </div>
       )}
       <div className={styles.summaryMacros}>
