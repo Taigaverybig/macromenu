@@ -94,6 +94,7 @@ macromenu/
 │     │  ├─ macroTargets.ts     Shared BMR/TDEE/macro-target calculator (Profile, Log, Dashboard)
 │     │  ├─ logStatus.ts        Per-day gray/green/yellow status for the log calendar — see §13
 │     │  ├─ chatDates.ts        WhatsApp-style "Today"/"Yesterday"/date chat separators — see §14
+│     │  ├─ duration.ts         Formats minutes as "35 min" / "1 hr 15 min" (recipe total time)
 │     │  └─ youtube.ts          Converts a YouTube URL to an embeddable player URL
 │     └─ store/                 All data hooks — see §6
 │        ├─ supabase.ts         Supabase client singleton (null if env vars missing)
@@ -112,7 +113,8 @@ macromenu/
 ├─ supabase/
 │  ├─ groups_v2.sql             Full schema/RLS/RPC functions for the Groups v2 system — see §9, §12
 │  ├─ group_chat.sql            group_messages table + RLS for the Chat tab — see §9, §12
-│  └─ coach_mode.sql            Full schema/RLS/RPC functions for Coach Mode — see §10, §12
+│  ├─ coach_mode.sql            Full schema/RLS/RPC functions for Coach Mode — see §10, §12
+│  └─ recipe_time.sql           Adds recipes.total_time_minutes — see §7, §12
 ```
 
 A few files (`ProfileSelect.tsx`, `GroupSelect.tsx`, `profile.ts`, `userProfiles.ts`, `SplashScreen.tsx`) are **not imported by `App.tsx`** — they're earlier iterations of features that were later replaced (multi-profile-per-device → one account-linked profile; a dedicated group-picker screen → group actions eventually landing in `GroupPage.tsx`, see §9). They still compile and are harmless, but if you're looking for "the real thing," `App.tsx`'s import list is the source of truth for what's actually wired up.
@@ -121,7 +123,7 @@ A few files (`ProfileSelect.tsx`, `GroupSelect.tsx`, `profile.ts`, `userProfiles
 
 All shared shapes live in [`types/index.ts`](src/renderer/src/types/index.ts):
 
-- **`Recipe`** — name, description, image, category, servings, `Ingredient[]`, and denormalized macro totals (`totalCalories/Protein/Carbs/Fat`, computed once at save time, not recalculated live). In group mode it also carries `creatorId/creatorName/creatorAvatar` so the UI can show who added it. `videoUrl` is an optional instructional video link (§10).
+- **`Recipe`** — name, description, image, category, servings, `Ingredient[]`, and denormalized macro totals (`totalCalories/Protein/Carbs/Fat`, computed once at save time, not recalculated live). In group mode it also carries `creatorId/creatorName/creatorAvatar` so the UI can show who added it. `videoUrl` is an optional instructional video link (§10). `totalTimeMinutes` is an optional estimated total time to make the dish (prep + cook), formatted via [`lib/duration.ts`](src/renderer/src/lib/duration.ts).
 - **`Ingredient`** — per-ingredient amount/unit/macros, populated either manually or via the USDA search-and-fill in `RecipeForm.tsx`.
 - **`UserProfile`** — `id`, `name`, `avatar` (base64 data URI), `profileData` (fitness inputs), `favorites` (recipe IDs), `accountType` (`'normal' | 'coach' | 'admin'`), `coachCode` (shareable link code, set for `'coach'` and `'admin'` accounts — §10).
 - **`ProfileData`** — the raw inputs to the BMR/TDEE calculator: gender, age, height, current weight/body-fat, goal weight/body-fat, timeframe, activity level.
@@ -162,7 +164,7 @@ Set once a user creates, or is *accepted into*, a group (a `groups` row + 6-char
 The main grid (`MainApp` in `App.tsx`) filters an in-memory `recipePool` by: text search (name/description), category, "dominant macro" (whichever of protein/carbs/fat contributes the most calories, computed by `dominantMacro()`), and favorites-only. In group mode there's an extra "My Recipes vs. Group Recipes" toggle. All of this lives in the "Filters" popup (`showFilters`).
 
 ### Adding/editing a recipe
-`RecipeForm.tsx` opens as a modal. Ingredients can be typed manually or looked up: typing an ingredient name triggers a debounced call to `/api/food-search` (Electron) which proxies USDA FoodData Central, returning matches you can pick to auto-fill calories/protein/carbs/fat per 100g, which the form then scales by amount. Recipe-level totals are computed once on save and stored on the `Recipe` object (not recalculated on the fly elsewhere). An optional video link (`videoUrl`) can be attached too — see §10.
+`RecipeForm.tsx` opens as a modal. Ingredients can be typed manually or looked up: typing an ingredient name triggers a debounced call to `/api/food-search` (Electron) which proxies USDA FoodData Central, returning matches you can pick to auto-fill calories/protein/carbs/fat per 100g, which the form then scales by amount. Recipe-level totals are computed once on save and stored on the `Recipe` object (not recalculated on the fly elsewhere). An optional video link (`videoUrl`) can be attached too — see §10. An optional **total time** (minutes, next to Servings) captures how long the whole dish takes start to finish, prep included — e.g. chopping vegetables, not just active cook time. When set, it shows as a small clock chip: on `MenuCard.tsx`, right-aligned directly above the Add button (grouped with the macros row via `.bottomGroup` so it doesn't float in the middle of the card under the panel's `space-between` layout); on `RecipeDetail.tsx`, next to the category tag. `lib/duration.ts`'s `formatDuration()` renders it as `"35 min"` or `"1 hr 15 min"`.
 
 Recipes you don't own — Spoonacular-recommended ones and ones your coach sent you — never show Edit/Delete (`MenuCard.tsx`/`RecipeDetail.tsx` gate those buttons on `!isRecommended && !isFromCoach`); they can only be viewed and saved.
 
@@ -328,6 +330,8 @@ create policy "update_own_profile" on public.user_profiles
 - Defines the four link-request RPC functions (`request_coach_link`, `accept_coach_link`, `decline_coach_link`, `cancel_coach_link_request`) as `security definer`; everything else (logging a meal, sending a recipe, messaging, unlinking) is a plain RLS-checked table operation — see §10 for why those didn't need RPCs the way Groups' did. `request_coach_link` matches a code against `account_type in ('coach', 'admin')`, not just `'coach'`, so the admin test role (§10) can be linked to the same way.
 - Adds a `video_url` column to `recipes` (group-mode recipe video links) and enables realtime on `coach_link_requests`/`coach_links`/`food_logs`/`coach_shared_recipes`/`coach_messages`.
 
+**Recipe total time** (§7) — [`supabase/recipe_time.sql`](supabase/recipe_time.sql), the smallest of the migrations: one `alter table public.recipes add column if not exists total_time_minutes integer;`. No RLS or realtime changes — it rides along on `recipes`' existing policies and publication membership.
+
 **If your project ran an older copy of either file** (before the RLS-recursion fix, the admin account type, or the §13 changes existed), re-running the whole file will error on the `create table` statements. These small standalone patches cover catching up an existing database — all are safe to run on their own and idempotent (`create or replace function`, `drop policy if exists`, `add column if not exists`):
 ```sql
 -- 1. RLS recursion fix (see §9) — needed if groups_v2.sql predates is_group_member()
@@ -401,7 +405,7 @@ create policy "open_saved_recipes" on public.saved_recipes for all using (true) 
 alter publication supabase_realtime add table public.saved_recipes;
 ```
 
-> The `saved_recipes`/`user_profiles` definitions above aren't checked into the repo as migration files — they're reconstructed here from what the code reads and writes, so treat them as a starting point and adjust to whatever you actually provisioned in your Supabase dashboard. `groups_v2.sql`, `group_chat.sql`, and `coach_mode.sql` are the three schema files that *are* authoritative and versioned.
+> The `saved_recipes`/`user_profiles` definitions above aren't checked into the repo as migration files — they're reconstructed here from what the code reads and writes, so treat them as a starting point and adjust to whatever you actually provisioned in your Supabase dashboard. `groups_v2.sql`, `group_chat.sql`, `coach_mode.sql`, and `recipe_time.sql` are the four schema files that *are* authoritative and versioned.
 
 ## 13. Recently added: log delete fix, yearly calendar, coach recipe invites in chat
 
