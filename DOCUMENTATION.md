@@ -18,7 +18,8 @@ A complete walkthrough of how MacroMenu is built, how its features work, and how
 12. [Supabase schema reference](#12-supabase-schema-reference)
 13. [Recently added: log delete fix, yearly calendar, coach recipe invites in chat](#13-recently-added-log-delete-fix-yearly-calendar-coach-recipe-invites-in-chat)
 14. [Recently added: WhatsApp-style chat dates & suggesting recipes in group chat](#14-recently-added-whatsapp-style-chat-dates--suggesting-recipes-in-group-chat)
-15. [Running & building](#15-running--building)
+15. [Recently added: security audit fixes](#15-recently-added-security-audit-fixes)
+16. [Running & building](#16-running--building)
 
 ---
 
@@ -56,7 +57,7 @@ const IS_ELECTRON = /Electron/.test(navigator.userAgent)
 
 This split lives in [`store/recipes.ts`](src/renderer/src/store/recipes.ts) and [`store/userProfiles.ts`](src/renderer/src/store/userProfiles.ts) — look at `fetchRecipes`/`persistRecipes` for the exact branching.
 
-`src/main/index.ts` is the Electron main process: it starts the Express server *before* opening the window, proxies the USDA and Spoonacular API keys server-side (so they never ship to the browser bundle), and exposes an IPC channel (`pick-image`) for a native "choose a photo" file dialog, bridged to the renderer via `src/preload/index.ts`'s `contextBridge`.
+`src/main/index.ts` is the Electron main process: it starts the Express server *before* opening the window, proxies the USDA and Spoonacular API keys server-side (so they never ship to the browser bundle), and exposes an IPC channel (`pick-image`) for a native "choose a photo" file dialog, bridged to the renderer via `src/preload/index.ts`'s `contextBridge`. It binds to `127.0.0.1` by default (LAN access is an explicit opt-in — see §15) and rate-limits its own API routes.
 
 ## 4. Project structure
 
@@ -114,7 +115,12 @@ macromenu/
 │  ├─ groups_v2.sql             Full schema/RLS/RPC functions for the Groups v2 system — see §9, §12
 │  ├─ group_chat.sql            group_messages table + RLS for the Chat tab — see §9, §12
 │  ├─ coach_mode.sql            Full schema/RLS/RPC functions for Coach Mode — see §10, §12
-│  └─ recipe_time.sql           Adds recipes.total_time_minutes — see §7, §12
+│  ├─ recipe_time.sql           Adds recipes.total_time_minutes — see §7, §12
+│  ├─ saved_recipes.sql         saved_recipes table + real (no longer wide-open) RLS — see §15, §12
+│  └─ security_hardening.sql    Closes 3 RLS gaps + adds abuse/size bounds — see §15, §12
+├─ api/                         Vercel serverless functions (web build only) — see §15
+│  ├─ food-search.ts            USDA proxy, mirrors main/index.ts's /api/food-search
+│  └─ spoonacular-search.ts     Spoonacular proxy, mirrors main/index.ts's /api/spoonacular-search
 ```
 
 A few files (`ProfileSelect.tsx`, `GroupSelect.tsx`, `profile.ts`, `userProfiles.ts`, `SplashScreen.tsx`) are **not imported by `App.tsx`** — they're earlier iterations of features that were later replaced (multi-profile-per-device → one account-linked profile; a dedicated group-picker screen → group actions eventually landing in `GroupPage.tsx`, see §9). They still compile and are harmless, but if you're looking for "the real thing," `App.tsx`'s import list is the source of truth for what's actually wired up.
@@ -282,11 +288,12 @@ Copy `.env.example` to `.env` (see [`.env.example`](.env.example)):
 
 | Variable | Used by | Purpose |
 |---|---|---|
-| `USDA_KEY` / `VITE_USDA_KEY` | Electron proxy / web build | Ingredient macro lookup in `RecipeForm.tsx` |
+| `USDA_KEY` | Electron proxy (`main/index.ts`) / Vercel function (`api/food-search.ts`) | Ingredient macro lookup in `RecipeForm.tsx` |
 | `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` | `store/supabase.ts` | Enables accounts + Group mode. Leave blank to run fully offline/local — the whole auth layer (§6-A) is skipped |
-| `SPOONACULAR_KEY` / `VITE_SPOONACULAR_KEY` | Electron proxy / web build | Recommended recipes |
+| `SPOONACULAR_KEY` | Electron proxy / Vercel function (`api/spoonacular-search.ts`) | Recommended recipes |
+| `MACROMENU_ALLOW_LAN` | Electron main process | Off by default (binds to `127.0.0.1`). Set to `1` to bind to `0.0.0.0` so another device on the same network (e.g. a kitchen tablet) can reach the app — only do this on a trusted network. See §15 |
 
-`VITE_*` variants are the browser-bundled copies (used when building for the web/PWA, since Vite only exposes `VITE_`-prefixed vars to client code); the non-prefixed ones are read server-side by the Electron main process so the key never ships in the bundle.
+Every key above except the Supabase pair is read **server-side only** — `USDA_KEY`/`SPOONACULAR_KEY` never get a `VITE_`-prefixed client twin anymore. They used to (`VITE_USDA_KEY`/`VITE_SPOONACULAR_KEY`), as a workaround for the web/Vercel build having no backend to proxy through; that shipped both keys inside the browser bundle, where anyone could extract them from the network tab and reuse them outside the app. §15 replaced that with `api/food-search.ts`/`api/spoonacular-search.ts`, two Vercel serverless functions that mirror the Electron Express proxy, so the web build now has a real backend too and never needs a client-exposed key. `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` are the one pair that's *meant* to be public — Supabase's anon key is safe to expose as long as Row Level Security is correct (see §12).
 
 ## 12. Supabase schema reference
 
@@ -309,11 +316,9 @@ alter table public.user_profiles enable row level security;
 
 create policy "select_own_profile" on public.user_profiles
   for select using (auth.uid() = id);
-create policy "upsert_own_profile" on public.user_profiles
-  for insert with check (auth.uid() = id);
-create policy "update_own_profile" on public.user_profiles
-  for update using (auth.uid() = id);
 ```
+
+Note there's no insert/update policy shown here anymore — `security_hardening.sql` (§15) removes the two that originally existed (`upsert_own_profile`/`update_own_profile`) and funnels every write through an `upsert_profile()` RPC instead, specifically because a plain `using (auth.uid() = id)` update policy can't restrict *which columns* change, only *which row* — see §15 for why that mattered.
 
 **Group membership/recipe tables** (§6-C, §9) — the original `groups`/`recipes` tables (from `groupStore.ts`'s original schema, since replaced) plus everything Groups v2 needs are all defined in [`supabase/groups_v2.sql`](supabase/groups_v2.sql), which **is** checked into the repo — run it once in the Supabase SQL editor. It:
 - Drops the old flat `profiles` table.
@@ -386,26 +391,15 @@ alter table public.coach_messages
   add column if not exists shared_recipe jsonb;
 ```
 
-**`saved_recipes` table** (used by `savedRecipes.ts`) — inferred from the columns the code reads/writes, not checked in as a migration:
+**Saved recipes table** (§15) — [`supabase/saved_recipes.sql`](supabase/saved_recipes.sql), now checked into the repo (it previously wasn't — see §15 for why that mattered). Creates `saved_recipes` if it doesn't already exist, and replaces whatever policy was there with real checks: `select` scoped to `is_group_member(group_id, auth.uid())`, `insert`/`update`/`delete` scoped to `profile_id = auth.uid()`.
 
-```sql
-create table public.saved_recipes (
-  id             uuid primary key default gen_random_uuid(),
-  profile_id     uuid not null,
-  profile_name   text not null default '',
-  profile_avatar text,
-  group_id       uuid references public.groups(id) on delete cascade,
-  recipe_id      text not null,
-  recipe_data    jsonb not null,
-  saved_at       timestamptz default now()
-);
+**Security hardening** (§15) — [`supabase/security_hardening.sql`](supabase/security_hardening.sql), run after `groups_v2.sql`, `coach_mode.sql`, `group_chat.sql`, and `saved_recipes.sql`. Closes three RLS gaps that had shipped silently in earlier feature work, plus adds abuse/storage bounds that had none before:
+- Drops `user_profiles`' old insert/update policies and replaces them with `upsert_profile()`, a `security definer` RPC that only honors `account_type`/`coach_code` the first time a row is created — closes a path where a signed-in user could self-grant `coach`/`admin` status by calling `.update()` directly.
+- Drops `coach_messages`' old `recipient_marks_read` update policy and replaces it with `mark_thread_read()`, a narrow RPC that can only ever set `read_at` — closes a path where a message recipient could rewrite `body`/`shared_recipe` on a message they received.
+- Adds a `before insert or update` trigger on `recipes`, `enforce_recipe_creator()`, that pins `creator_id`/`creator_name`/`creator_avatar` to whoever's actually acting and ignores whatever those three columns are set to on an update — every other column stays freely editable by any group member (unchanged collaborative behavior), but authorship can no longer be spoofed.
+- Adds length/size `check` constraints on `group_messages.body`/`coach_messages.body` (4000 chars), `recipes.description` (10000 chars) and `recipes.image`/`coach_shared_recipes.recipe_data`/`coach_messages.shared_recipe`/`group_messages.shared_recipe`/`saved_recipes.recipe_data` (~3MB each) — previously only enforced as a client-side `maxLength`, trivially bypassed via a direct API call.
 
-alter table public.saved_recipes enable row level security;
-create policy "open_saved_recipes" on public.saved_recipes for all using (true) with check (true);
-alter publication supabase_realtime add table public.saved_recipes;
-```
-
-> The `saved_recipes`/`user_profiles` definitions above aren't checked into the repo as migration files — they're reconstructed here from what the code reads and writes, so treat them as a starting point and adjust to whatever you actually provisioned in your Supabase dashboard. `groups_v2.sql`, `group_chat.sql`, `coach_mode.sql`, and `recipe_time.sql` are the four schema files that *are* authoritative and versioned.
+> `groups_v2.sql`, `group_chat.sql`, `coach_mode.sql`, `recipe_time.sql`, `saved_recipes.sql`, and `security_hardening.sql` are the six schema files that are authoritative and versioned — `user_profiles`' base table definition above is still reconstructed from what the code reads/writes (not a migration file itself), though its write path is now governed entirely by `security_hardening.sql`'s `upsert_profile()` RPC rather than a direct policy.
 
 ## 13. Recently added: log delete fix, yearly calendar, coach recipe invites in chat
 
@@ -443,7 +437,35 @@ alter table public.group_messages
   add column if not exists shared_recipe jsonb;
 ```
 
-## 15. Running & building
+## 15. Recently added: security audit fixes
+
+A full repo audit (RLS policies across all four existing schema files, the Electron main process, preload bridge, env/build config) found four Critical/High findings and several Medium/hardening ones. Everything code-addressable is fixed below; a couple of items are inherently manual (see the end of this section).
+
+**`saved_recipes` had completely open RLS.** [`supabase/saved_recipes.sql`](supabase/saved_recipes.sql) (new) — this table was never checked into the repo as a migration; DOCUMENTATION.md's schema reference reconstructed it from what `savedRecipes.ts` reads/writes, and that reconstruction was `using (true) with check (true)`: no restriction at all. Any authenticated client could read, overwrite, or delete any group's saved recipes, or insert a row claiming to be saved by an arbitrary `profile_id`/`profile_name`. Fixed with real checks: `select` requires `is_group_member(group_id, auth.uid())`, `insert`/`update`/`delete` require `profile_id = auth.uid()`.
+
+**A user could self-escalate to `coach`/`admin`.** `user_profiles`' old `update_own_profile` policy was `using (auth.uid() = id)` with no `with check` — and RLS only ever restricts *which rows* you can touch, never *which columns*. Any signed-in user could call `.update({ account_type: 'admin', coach_code: '...' })` on their own row directly and grant themselves coach/admin status, bypassing both the signup-time choice and the manual SQL-editor grant process from §10 entirely. Fixed in [`supabase/security_hardening.sql`](supabase/security_hardening.sql) (new): dropped every direct insert/update policy on `user_profiles` and replaced them with `upsert_profile()`, a `security definer` RPC (the same pattern used everywhere else privileged in this schema) that only honors `account_type`/`coach_code` the first time a row is created — any later call, no matter what it sends, leaves those two columns untouched. `myProfile.ts`'s `save()` now calls `supabase.rpc('upsert_profile', ...)` instead of a direct table `.upsert()`; `createProfile()` and the first-sync self-heal path (§8) both still work unchanged, since the RPC itself decides insert-vs-update, not the caller.
+
+**A coach-chat recipient could tamper with message content, not just mark it read.** Same shape of bug: `coach_messages`' `recipient_marks_read` policy had `using (... and sender_id != auth.uid())` with no `with check`, so a recipient's `.update({ body: '...' })` call succeeded — rewriting what the other party appears to have said, not just flipping `read_at`. Fixed the same way, also in `security_hardening.sql`: dropped the policy, added `mark_thread_read(p_coach_id, p_client_id)`, a narrow RPC that can only ever set `read_at`. `coachMessages.ts`'s `markThreadRead()` now calls that RPC instead of updating the table directly.
+
+**Recipe authorship could be spoofed.** `recipes`' RLS scopes every operation to "any member of this group," with no ownership check — intentional for the shared-kitchen editing model (any member can already edit/delete any teammate's recipe via the existing UI, unrelated to this fix), but it also meant a member could rewrite a recipe's `creator_id`/`creator_name`/`creator_avatar` to impersonate someone else as the author. Fixed narrowly, preserving the collaborative behavior: `security_hardening.sql` adds `enforce_recipe_creator()`, a `before insert or update` trigger that pins those three columns to whoever's actually acting (looked up from their own `user_profiles` row on insert; held unchanged from the old row on update) and ignores whatever the client sent for them. Every other column — name, ingredients, macros, image, and so on — remains freely editable by any group member exactly as before.
+
+**The local Express API had no auth and wide-open CORS, bound to `0.0.0.0`.** `src/main/index.ts` used to call `cors()` with no origin allow-list (defaults to reflecting any origin) while listening on `0.0.0.0:3030` — meaning any other device on the same network, or *any ordinary website visited in a browser on that network*, could `fetch()` `/api/recipes`/`/api/profiles` cross-origin with zero credentials and read or completely overwrite the user's data, or free-ride the USDA/Spoonacular proxy. Fixed three ways:
+- The server now binds to `127.0.0.1` by default. LAN access (the kitchen-tablet feature) is an explicit opt-in via `MACROMENU_ALLOW_LAN=1` (see §11) — on, it binds `0.0.0.0` same as before; off (default), other devices simply can't reach it.
+- CORS is now only enabled in development (`NODE_ENV=development`, talking to the Vite dev server on port 5173), and scoped to that one origin. In production — local-only or LAN mode — the renderer is always served *by* this same server, so every legitimate request is same-origin and needs no CORS headers at all; omitting them means no other website can read these endpoints' responses cross-origin anymore.
+- Added a simple in-memory per-IP rate limiter (`server.use('/api', rateLimit)`, 60 requests/minute) and baseline security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) on every response.
+
+**Electron `webSecurity: false` removed.** It disabled the renderer's same-origin policy and mixed-content checks wholesale — a well-documented Electron anti-pattern that raised the blast radius of everything else on this list. `contextIsolation: true`/`nodeIntegration: false` were already correct right next to it; nothing in the app actually needed `webSecurity` off.
+
+**The web/Vercel build no longer ships API keys in the client bundle.** `VITE_USDA_KEY`/`VITE_SPOONACULAR_KEY` used to exist specifically because static Vercel hosting had no backend to proxy through — so both keys shipped inside the browser bundle, extractable from the network tab or the built JS by anyone, letting them burn the free-tier quota outside the app. [`api/food-search.ts`](api/food-search.ts) and [`api/spoonacular-search.ts`](api/spoonacular-search.ts) (new) are Vercel serverless functions that mirror `main/index.ts`'s Express proxies exactly, giving the web build a real backend too. `RecipeForm.tsx`'s `searchFoods()` and `recommendedRecipes.ts`'s `fetchPage()` dropped their `IS_ELECTRON`/client-key branching entirely and now always call the relative `/api/...` path — served by Express in Electron, by these functions on Vercel. See §11 for the updated env var table.
+
+**No security headers anywhere.** Added a `Content-Security-Policy` and `referrer` meta tag to `index.html` (covers both the Electron-served and Vercel-served paths with one change — `style-src` needs `'unsafe-inline'` since this app's inline `style={{...}}` JSX props and Vite's dev-mode CSS-Module injection both rely on it; `frame-src` allows only `youtube.com`, matching `lib/youtube.ts`'s `toYouTubeEmbedUrl()`, which already strictly validates the hostname before ever producing an embed URL). `vercel.json` gained a `headers` block for `X-Frame-Options`/`X-Content-Type-Options`, since those two have no meta-tag equivalent — the Express server sets them directly instead (see above).
+
+**What's left — not code fixes, flagged for awareness:**
+- *Dependency audit* — this environment has no `node_modules` installed, so `npm audit`/`npm outdated` couldn't be run. Do this before release, especially for `electron` (ships its own Chromium, accumulates browser-engine CVEs release-to-release).
+- *Code signing* — the packaged `.exe` is still unsigned (`package.json`'s `build.win.signAndEditExecutable: false`). Needs an actual certificate; not something a code change can fix.
+- *Spend alerts* — rate limiting (above) bounds abuse from this app's own API, but Supabase/Spoonacular/USDA dashboard-level budget caps and spend alerts are an account-configuration step outside this repo.
+
+## 16. Running & building
 
 ```bash
 npm install
