@@ -23,11 +23,64 @@ import Store from 'electron-store'
 // ── Persistent key/value store (saved to the user's AppData folder) ───────────
 const store = new Store()
 const PORT = 3030
+const IS_DEV = process.env.NODE_ENV === 'development'
+
+// Binds to localhost only unless the user explicitly opts into LAN access
+// (e.g. to reach the app from a tablet on the same Wi-Fi). Previously this
+// always bound to 0.0.0.0 with wide-open CORS, which meant ANY device on the
+// network — or any ordinary website visited in a browser on that network,
+// via a cross-origin fetch() — could read or overwrite the user's recipes
+// and profiles with zero authentication. Opt in deliberately, and only on a
+// network you trust.
+const ALLOW_LAN = process.env.MACROMENU_ALLOW_LAN === '1'
+const BIND_HOST = ALLOW_LAN ? '0.0.0.0' : '127.0.0.1'
 
 // ── Express server setup ──────────────────────────────────────────────────────
 const server = express()
-server.use(cors())
+
+// CORS is only ever needed in dev, where the renderer is served from the Vite
+// dev server (port 5173) and talks cross-origin to this server (port 3030).
+// In production — whether local-only or LAN mode — the renderer is always
+// served BY this same server, so every request is same-origin and needs no
+// CORS headers at all. Omitting CORS in production (rather than the previous
+// bare `cors()`, which defaults to reflecting any origin) means no other
+// website can read these endpoints' responses cross-origin.
+if (IS_DEV) {
+  server.use(cors({ origin: 'http://localhost:5173' }))
+}
+
 server.use(express.json({ limit: '50mb' })) // 50 MB limit to allow base64 images
+
+// Baseline security headers on every response.
+server.use((_req: any, res: any, next: any) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('X-Frame-Options', 'DENY')
+  res.setHeader('Referrer-Policy', 'no-referrer')
+  next()
+})
+
+// Simple per-IP rate limit on the API routes — bounds both storage-spam
+// (POST /api/recipes et al. with no auth) and free-riding on the proxied
+// USDA/Spoonacular quota. A single household app doesn't need anything
+// fancier than an in-memory sliding window.
+const RATE_LIMIT_WINDOW_MS = 60_000
+const RATE_LIMIT_MAX = 60
+const requestLog = new Map<string, number[]>()
+
+function rateLimit(req: any, res: any, next: any) {
+  const ip = req.ip || req.socket?.remoteAddress || 'unknown'
+  const now = Date.now()
+  const recent = (requestLog.get(ip) ?? []).filter((t: number) => now - t < RATE_LIMIT_WINDOW_MS)
+  if (recent.length >= RATE_LIMIT_MAX) {
+    res.status(429).json({ error: 'Too many requests — slow down.' })
+    return
+  }
+  recent.push(now)
+  requestLog.set(ip, recent)
+  next()
+}
+
+server.use('/api', rateLimit)
 
 // Serve the compiled React app as static files (production only)
 const rendererPath = path.join(__dirname, '../../../dist/renderer')
@@ -136,7 +189,11 @@ function createWindow() {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,  // security: renderer can't access Node APIs directly
       nodeIntegration: false,  // security: no require() in renderer
-      webSecurity: false,
+      // webSecurity intentionally left at its default (true) — disabling it
+      // drops the renderer's same-origin policy and mixed-content checks
+      // entirely, which Electron's own docs warn against doing in a shipped
+      // app. Nothing in this renderer needs cross-origin fetch/XHR access;
+      // images/iframes load fine with the default on.
     },
   })
 
@@ -149,10 +206,12 @@ function createWindow() {
     win.loadURL(`http://localhost:${PORT}`)
   }
 
-  // Expose the local network address so the renderer can show a QR/link for tablets
+  // Expose the local network address so the renderer can show a QR/link for
+  // tablets — only meaningful (and only reachable) when LAN mode is enabled.
   ipcMain.handle('get-network-info', () => ({
-    ip: getLocalIP(),
+    ip: ALLOW_LAN ? getLocalIP() : null,
     port: PORT,
+    lanEnabled: ALLOW_LAN,
   }))
 }
 
@@ -160,16 +219,20 @@ function createWindow() {
 
 app.whenReady().then(() => {
   // Start Express first, create the window only after the server is ready
-  server.listen(PORT, '0.0.0.0', () => {
+  server.listen(PORT, BIND_HOST, () => {
     console.log(`MacroMenu server  →  http://localhost:${PORT}`)
-    console.log(`Network access    →  http://${getLocalIP()}:${PORT}`)
+    if (ALLOW_LAN) {
+      console.log(`Network access    →  http://${getLocalIP()}:${PORT}  (MACROMENU_ALLOW_LAN=1 — only use this on a trusted network)`)
+    } else {
+      console.log('Network access    →  disabled (set MACROMENU_ALLOW_LAN=1 to allow other devices on your network to reach this app)')
+    }
     createWindow()
   })
 
   // macOS: re-create window when dock icon is clicked and no windows are open
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      server.listen(PORT, '0.0.0.0', () => createWindow())
+      server.listen(PORT, BIND_HOST, () => createWindow())
     }
   })
 })
