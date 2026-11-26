@@ -16,11 +16,7 @@ import { Recipe, Ingredient, Category } from '../types'
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
-const IS_ELECTRON    = /Electron/.test(navigator.userAgent)
-const API_BASE       = import.meta.env.DEV ? 'http://localhost:3030' : ''
-// In web mode the key is in the bundle — same pattern as the USDA key
-const WEB_KEY        = import.meta.env.VITE_SPOONACULAR_KEY || ''
-const SPOONACULAR_BASE = 'https://api.spoonacular.com/recipes'
+const API_BASE = import.meta.env.DEV ? 'http://localhost:3030' : ''
 
 const CACHE_KEY  = 'macromenu_recommended_v4'
 const CACHE_TTL  = 7 * 24 * 60 * 60 * 1000   // 7 days in ms
@@ -126,7 +122,14 @@ function toRecipe(s: SRecipe, fallbackCategory: Category): Recipe {
 
 // ── API fetch ─────────────────────────────────────────────────────────────────
 
-/** Fetch one page of recipes from Spoonacular (or its Electron proxy). */
+/**
+ * Fetch one page of recipes from Spoonacular, always through a server-side
+ * proxy at /api/spoonacular-search — the Express server in Electron, or the
+ * Vercel serverless function (api/spoonacular-search.ts) on the web build —
+ * so the Spoonacular key never ships in the client bundle. (This used to
+ * call Spoonacular directly with a VITE_SPOONACULAR_KEY env var in
+ * browser/web mode.)
+ */
 async function fetchPage(
   params: Record<string, string | number>,
   fallbackCategory: Category,
@@ -140,22 +143,10 @@ async function fetchPage(
     ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])),
   })
 
-  let results: SRecipe[] = []
-
-  if (IS_ELECTRON) {
-    // Electron: key stays server-side (see main/index.ts proxy)
-    const res = await fetch(`${API_BASE}/api/spoonacular-search?${qs}`)
-    if (!res.ok) return []
-    const data = await res.json()
-    results = data.results ?? []
-  } else {
-    if (!WEB_KEY) return []
-    qs.set('apiKey', WEB_KEY)
-    const res = await fetch(`${SPOONACULAR_BASE}/complexSearch?${qs}`)
-    if (!res.ok) return []
-    const data = await res.json()
-    results = data.results ?? []
-  }
+  const res = await fetch(`${API_BASE}/api/spoonacular-search?${qs}`)
+  if (!res.ok) return []
+  const data = await res.json()
+  const results: SRecipe[] = data.results ?? []
 
   return results.map(r => toRecipe(r, fallbackCategory))
 }
@@ -209,12 +200,9 @@ export function useRecommendedRecipes() {
       }
     } catch { /* malformed cache — ignore and refetch */ }
 
-    // Cache is missing or expired — fetch from Spoonacular
-    if (!WEB_KEY && !IS_ELECTRON) {
-      setError('Add VITE_SPOONACULAR_KEY to your .env to enable recommended recipes.')
-      return
-    }
-
+    // Cache is missing or expired — fetch from Spoonacular via the server-side
+    // proxy. If SPOONACULAR_KEY isn't configured there, the proxy just
+    // returns an empty result set rather than erroring.
     setLoading(true)
     fetchAll()
       .then(fresh => {

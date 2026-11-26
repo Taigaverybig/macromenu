@@ -12,16 +12,8 @@ interface Props {
 
 const CATEGORIES: Category[] = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert', 'Drink']
 
-// Detect whether we're inside the Electron desktop app or a regular browser (tablet/web)
-const IS_ELECTRON = /Electron/.test(navigator.userAgent)
-
 // In development the Express backend runs on a separate port
 const API_BASE = import.meta.env.DEV ? 'http://localhost:3030' : ''
-
-// Browser/web fallback key — only used when NOT in Electron.
-// In Electron the key lives in .env on the server and is never sent here.
-// In Vercel, set VITE_USDA_KEY as an environment variable in the dashboard.
-const WEB_USDA_KEY = import.meta.env.VITE_USDA_KEY || 'DEMO_KEY'
 
 /** Macros per 100 g returned by USDA FoodData Central */
 interface FoodMacros {
@@ -34,29 +26,20 @@ interface FoodMacros {
 /**
  * Searches the USDA database for a food item and returns macros per 100 g.
  *
- * - In Electron: calls our backend proxy (/api/food-search) so the API key
- *   stays on the server and is never visible in the browser.
- * - In browser/web: calls USDA directly using the Vite environment variable.
+ * Always routes through a server-side proxy at /api/food-search — the
+ * Express server in Electron (src/main/index.ts), or the Vercel serverless
+ * function (api/food-search.ts) on the web build — so the USDA key never
+ * ships in the client bundle. (This used to call USDA directly with a
+ * VITE_USDA_KEY env var in browser/web mode, which meant anyone could pull
+ * the key out of the network tab or the built JS and reuse it elsewhere.)
  *
  * Returns null if nothing was found or the request failed.
  */
 async function searchFoods(query: string): Promise<FoodMacros | null> {
   if (query.trim().length < 2) return null
   try {
-    let json: any
-
-    if (IS_ELECTRON) {
-      // Electron: route through the Express proxy — key hidden from renderer
-      const res = await fetch(`${API_BASE}/api/food-search?query=${encodeURIComponent(query)}`)
-      json = await res.json()
-    } else {
-      // Browser/web: call USDA directly with the Vite env var
-      const res = await fetch(
-        `https://api.nal.usda.gov/fdc/v1/foods/search`
-        + `?query=${encodeURIComponent(query)}&pageSize=5&api_key=${WEB_USDA_KEY}`
-      )
-      json = await res.json()
-    }
+    const res = await fetch(`${API_BASE}/api/food-search?query=${encodeURIComponent(query)}`)
+    const json = await res.json()
 
     const food = (json?.foods ?? [])[0]
     if (!food) return null
