@@ -67,10 +67,13 @@ export function useCoachMessages(coachId: string | null, clientId: string | null
 
   async function markThreadRead() {
     if (!supabase || !coachId || !clientId || !myUserId) return
-    await supabase
-      .from('coach_messages').update({ read_at: new Date().toISOString() })
-      .eq('coach_id', coachId).eq('client_id', clientId)
-      .neq('sender_id', myUserId).is('read_at', null)
+    // Routed through mark_thread_read() (see supabase/security_hardening.sql)
+    // rather than a direct update: coach_messages no longer grants a client
+    // update policy at all, since an update-by-recipient policy without a
+    // column restriction let the recipient rewrite body/shared_recipe too,
+    // not just flip read_at.
+    const { error } = await supabase.rpc('mark_thread_read', { p_coach_id: coachId, p_client_id: clientId })
+    if (error) console.error('Failed to mark thread read:', error.message)
   }
 
   const unreadCount = messages.filter(m => m.senderId !== myUserId && !m.readAt).length

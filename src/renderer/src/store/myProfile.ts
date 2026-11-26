@@ -117,15 +117,18 @@ export function useMyProfile(authUserId: string | null) {
     setProfileState(p)
 
     if (authUserId && supabase) {
-      supabase.from('user_profiles').upsert({
-        id:           p.id,
-        name:         p.name,
-        avatar:       p.avatar,
-        profile_data: p.profileData,
-        favorites:    p.favorites,
-        account_type: p.accountType,
-        coach_code:   p.coachCode,
-        updated_at:   new Date().toISOString(),
+      // Routed through the upsert_profile() RPC (see supabase/security_hardening.sql)
+      // rather than a direct table upsert: user_profiles no longer grants a
+      // client-side insert/update policy at all, specifically so account_type/
+      // coach_code can't be self-escalated by replaying this payload — the RPC
+      // only honors those two fields the very first time a row is created.
+      supabase.rpc('upsert_profile', {
+        p_name:         p.name,
+        p_avatar:       p.avatar,
+        p_profile_data: p.profileData,
+        p_favorites:    p.favorites,
+        p_account_type: p.accountType,
+        p_coach_code:   p.coachCode,
       }).then(({ error }) => {
         if (error) console.error('Failed to sync profile to Supabase:', error.message)
       })
