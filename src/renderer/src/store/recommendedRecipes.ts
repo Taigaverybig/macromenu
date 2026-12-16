@@ -18,7 +18,8 @@ import { Recipe, Ingredient, Category } from '../types'
 
 const API_BASE = import.meta.env.DEV ? 'http://localhost:3030' : ''
 
-const CACHE_KEY  = 'macromenu_recommended_v4'
+// v5: v4 caches may hold an empty list saved while the API proxy was down.
+const CACHE_KEY  = 'macromenu_recommended_v5'
 const CACHE_TTL  = 7 * 24 * 60 * 60 * 1000   // 7 days in ms
 
 // ── Spoonacular types (only the fields we use) ────────────────────────────────
@@ -207,7 +208,11 @@ export function useRecommendedRecipes() {
     fetchAll()
       .then(fresh => {
         setRecipes(fresh)
-        localStorage.setItem(CACHE_KEY, JSON.stringify({ recipes: fresh, cachedAt: Date.now() }))
+        // Never cache an empty result — an outage or missing key would
+        // otherwise stick for the full 7-day TTL.
+        if (fresh.length > 0) {
+          localStorage.setItem(CACHE_KEY, JSON.stringify({ recipes: fresh, cachedAt: Date.now() }))
+        }
         setLoading(false)
       })
       .catch(() => {
